@@ -1,5 +1,16 @@
+# Build outputs
 build/
 .gradle/
 gradle/
-gradlew
-gradlew.bat
+# Deploy temp files
+.deploy/
+node_modules/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# OS
+.DS_Store
+Thumbs.db

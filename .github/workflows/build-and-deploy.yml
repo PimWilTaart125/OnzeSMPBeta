@@ -74,17 +74,23 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
 
-      - name: Install MCP SDK
-        run: npm install @modelcontextprotocol/sdk
+      - name: Install MCP SDK (no commit)
+        run: |
+          mkdir -p .deploy
+          cd .deploy
+          echo '{"name":"deploy","type":"module","dependencies":{"@modelcontextprotocol/sdk":"^1.0.0"}}' > package.json
+          npm install --no-audit --no-fund
+          cp ../.github/deploy.mjs .
 
       - name: Deploy via MCP (upload JAR only)
         env:
           MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
           REMOTE_PLUGIN_PATH: ${{ env.REMOTE_PLUGIN_PATH }}
           JAR_NAME: ${{ env.JAR_NAME }}
-        run: node .github/deploy.mjs
+        run: |
+          cd .deploy
+          node deploy.mjs
 
   release:
     name: Create GitHub Release
