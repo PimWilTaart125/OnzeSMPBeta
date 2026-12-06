@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, master]
     paths:
-      - 'plugins/OnzeSMPBeta/**'
+      - '**'
   workflow_dispatch:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: plugins/OnzeSMPBeta
+        working-directory: .
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: onzesmp-beta-jar
-          path: plugins/OnzeSMPBeta/build/libs/${{ env.JAR_NAME }}
+          path: build/libs/${{ env.JAR_NAME }}
           retention-days: 1
 
   deploy:
@@ -56,7 +56,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: plugins/OnzeSMPBeta
+        working-directory: .
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -84,7 +84,7 @@ jobs:
           MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
           REMOTE_PLUGIN_PATH: ${{ env.REMOTE_PLUGIN_PATH }}
           JAR_NAME: ${{ env.JAR_NAME }}
-        run: node deploy.mjs
+        run: node .github/deploy.mjs
 
   release:
     name: Create GitHub Release

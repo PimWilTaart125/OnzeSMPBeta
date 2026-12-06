@@ -4,7 +4,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL || 'https://mcp.onzesmp.nl/mcp';
 const MCP_AUTH_TOKEN = process.env.MCP_AUTH_TOKEN;
-const JAR_NAME = process.env.JAR_NAME || 'OnzeSMPBeta-1.14.58.jar';
+const JAR_NAME = process.env.JAR_NAME || 'OnzeSMP.jar';
 const JAR_PATH = `build/libs/${JAR_NAME}`;
 const REMOTE_JAR_PATH = process.env.REMOTE_PLUGIN_PATH || 'plugins/OnzeSMP.jar';
 
