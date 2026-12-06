@@ -13,14 +13,12 @@ if (!MCP_AUTH_TOKEN) {
   process.exit(1);
 }
 
+// Add auth token as query parameter (EventSource doesn't support custom headers)
+const url = new URL(MCP_SERVER_URL);
+url.searchParams.set('authorization', `Bearer ${MCP_AUTH_TOKEN}`);
+
 async function main() {
-  const transport = new SSEClientTransport(new URL(MCP_SERVER_URL), {
-    eventSourceInit: {
-      headers: {
-        Authorization: `Bearer ${MCP_AUTH_TOKEN}`,
-      },
-    },
-  });
+  const transport = new SSEClientTransport(url);
 
   const client = new Client(
     { name: 'github-actions-deploy', version: '1.0.0' },
