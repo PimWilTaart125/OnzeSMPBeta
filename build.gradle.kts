@@ -33,8 +33,8 @@ dependencies {
 tasks {
     // All dependencies above are compileOnly, so the shadow jar is effectively the plugin jar.
     shadowJar {
-        archiveBaseName = "OnzeSMPBeta"
-        archiveVersion = "1.14.58"
+        archiveBaseName = "OnzeSMP"
+        archiveVersion = ""
         archiveClassifier = ""
     }
     build { dependsOn(shadowJar) }

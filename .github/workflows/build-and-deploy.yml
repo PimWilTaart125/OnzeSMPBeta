@@ -1,0 +1,115 @@
+name: Build and Deploy OnzeSMPBeta
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - 'plugins/OnzeSMPBeta/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  MCP_SERVER_URL: https://mcp.onzesmp.nl/mcp
+  JAR_NAME: OnzeSMP.jar
+  DEPLOY_JAR_NAME: OnzeSMP.jar
+  REMOTE_PLUGIN_PATH: plugins/OnzeSMP.jar
+
+jobs:
+  build:
+    name: Build JAR
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/OnzeSMPBeta
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Build with Gradle
+        run: ./gradlew shadowJar --no-daemon
+
+      - name: Verify JAR exists
+        run: ls -la build/libs/${{ env.JAR_NAME }}
+
+      - name: Upload JAR as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: onzesmp-beta-jar
+          path: plugins/OnzeSMPBeta/build/libs/${{ env.JAR_NAME }}
+          retention-days: 1
+
+  deploy:
+    name: Deploy to Live Server
+    needs: build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: plugins/OnzeSMPBeta
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: onzesmp-beta-jar
+          path: build/libs
+
+      - name: Verify JAR
+        run: ls -la build/libs/${{ env.JAR_NAME }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install MCP SDK
+        run: npm install @modelcontextprotocol/sdk
+
+      - name: Deploy via MCP (upload JAR only)
+        env:
+          MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
+          REMOTE_PLUGIN_PATH: ${{ env.REMOTE_PLUGIN_PATH }}
+          JAR_NAME: ${{ env.JAR_NAME }}
+        run: node deploy.mjs
+
+  release:
+    name: Create GitHub Release
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download JAR artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: onzesmp-beta-jar
+          path: build/libs
+
+      - name: Create Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: OnzeSMPBeta v${{ github.run_number }}
+          body: |
+            Automated build #${{ github.run_number }}
+            
+            Commit: ${{ github.sha }}
+            Build: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          files: build/libs/${{ env.JAR_NAME }}
+          draft: false
+          prerelease: false
