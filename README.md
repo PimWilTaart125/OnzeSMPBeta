@@ -7,7 +7,7 @@ Source and build project for the live `OnzeSMPBeta 1.14.58` plugin on **play.onz
 ## Build
 
 ```sh
-./gradlew shadowJar
+./gradlew
 ```
 
 Requires JDK 21. Output: `build/libs/OnzeSMPBeta-1.14.58.jar` — this is the jar to deploy.
