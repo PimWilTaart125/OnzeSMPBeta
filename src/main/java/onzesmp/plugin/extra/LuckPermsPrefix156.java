@@ -44,6 +44,43 @@ public final class LuckPermsPrefix156 {
         return string2 + " \u00a78\u00bb " + string3;
     }
 
+    /** Voegt de LuckPerms-suffix (tags) achter de naam toe in de chat. */
+    public static String applySuffix(String string, Object object) {
+        if (string == null || object == null) {
+            return string;
+        }
+        try {
+            String suffix = LuckPermsPrefix156.getSuffix(object);
+            if (suffix == null || suffix.isBlank()) {
+                return string;
+            }
+            return string + " \u00a7r" + LuckPermsPrefix156.colorize(suffix);
+        } catch (Throwable throwable) {
+            return string;
+        }
+    }
+
+    private static String getSuffix(Object object) throws Throwable {
+        Object user = LuckPermsPrefix156.getUser(object);
+        if (user == null) {
+            return null;
+        }
+        ClassLoader classLoader = LuckPermsPrefix156.class.getClassLoader();
+        Class<?> userClass = Class.forName("net.luckperms.api.model.user.User", true, classLoader);
+        Object cached = userClass.getMethod("getCachedData").invoke(user);
+        if (cached == null) {
+            return null;
+        }
+        Class<?> managerClass = Class.forName("net.luckperms.api.cacheddata.CachedDataManager", true, classLoader);
+        Object meta = managerClass.getMethod("getMetaData").invoke(cached);
+        if (meta == null) {
+            return null;
+        }
+        Class<?> metaClass = Class.forName("net.luckperms.api.cacheddata.CachedMetaData", true, classLoader);
+        Object suffix = metaClass.getMethod("getSuffix").invoke(meta);
+        return suffix == null ? null : String.valueOf(suffix);
+    }
+
     public static int homeLimit(Object object, String string) {
         String string2 = LuckPermsPrefix156.rank(object);
         if (string2 == null || string2.isBlank()) {

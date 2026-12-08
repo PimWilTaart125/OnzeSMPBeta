@@ -332,7 +332,10 @@ public final class VoucherSystem implements Listener, CommandExecutor, TabComple
             case "prefix" -> {
                 if (!grantNode(
                         player,
-                        PrefixNode.builder().prefix("&5[END]").priority(60).build())) {
+                        PrefixNode.builder()
+                                .prefix("&8[&d&lEND&r&8] &f")
+                                .priority(100)
+                                .build())) {
                     return false;
                 }
                 Theme196.send(player, P + "§aPrefix-voucher ingewisseld: §f[END] §a staat nu in je naam/chat.");

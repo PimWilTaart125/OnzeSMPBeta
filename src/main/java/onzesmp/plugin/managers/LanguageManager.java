@@ -199,7 +199,8 @@ public final class LanguageManager {
             case "STAFF" -> "\u00a78[\u00a7d\u00a7l" + string3 + "\u00a78] \u00a78\u2022 \u00a7r";
             default -> "\u00a78[\u00a7b\u00a7l" + string3 + "\u00a78] \u00a78\u2022 \u00a7r";
         };
-        String object = string4 + LuckPermsPrefix156.applyChat(SurvivalPlus148.decorateName(player2.getName(), player2), player2);
+        String object = string4 + LuckPermsPrefix156.applySuffix(
+                LuckPermsPrefix156.applyChat(SurvivalPlus148.decorateName(player2.getName(), player2), player2), player2);
         if (!this.plugin.getConfig().getBoolean("language.translation.player-chat", true) || language == language2) {
             this.raw(player, (String)object + string2);
             return;

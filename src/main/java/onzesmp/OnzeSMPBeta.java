@@ -4,6 +4,7 @@ import onzesmp.feature.bounty.FeaturePatch230;
 import onzesmp.feature.gemshop.PlaceableGemSpawnerSystem;
 import onzesmp.feature.rewards.Season1Features;
 import onzesmp.feature.settings.Community196;
+import onzesmp.feature.tags.TagSystem;
 import onzesmp.feature.vouchers.VoucherSystem;
 import onzesmp.plugin.OnzeSMP;
 import onzesmp.plugin.extra.AuctionHouse173;
@@ -67,6 +68,7 @@ public final class OnzeSMPBeta extends OnzeSMP {
         ClaimSettings229.install(this);
         FeaturePatch230.install(this);
         VoucherSystem.install(this);
+        TagSystem.install(this);
         PlaceableGemSpawnerSystem.init(this);
     }
 }

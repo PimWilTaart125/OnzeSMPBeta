@@ -104,24 +104,8 @@ public final class SurvivalPlus148 {
     }
 
     public static String decorateName(String string, Object object) {
-        try {
-            if (string == null || object == null) {
-                return string;
-            }
-            String string2 = DATA.getProperty("tag." + SurvivalPlus148.uuid(object), "newbie");
-            Tag tag = TAGS.get(string2);
-            if (tag != null && SurvivalPlus148.unlocked(tag, object)) {
-                return BadgeTags154.render(tag, string);
-            }
-            tag = TAGS.get("newbie");
-            if (tag != null) {
-                return BadgeTags154.render(tag, string);
-            }
-            return string;
-        }
-        catch (Throwable throwable) {
-            return string;
-        }
+        // Tags worden nu als LuckPerms-suffix getoond (onzesmp.feature.tags.TagSystem).
+        return string;
     }
 
     private static void hookCommands() throws Throwable {

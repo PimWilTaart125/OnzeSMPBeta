@@ -762,12 +762,12 @@ commands:
     aliases:
     - myrank
   tags:
-    usage: /tags [pagina|set <id>|info <id>|off|give <speler> <id>]
+    usage: /tags [gui|<categorie>|info <categorie>|list|off]
     aliases:
     - tag
     - tagmenu
     - taggui
-    description: Bekijk en kies OnzeSMP chat tags.
+    description: Kies een tagcategorie (icoon en rarity volgen automatisch).
     permission: onzesmp.player
   afk:
     usage: /afk

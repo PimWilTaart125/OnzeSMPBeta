@@ -1,17 +1,11 @@
 package onzesmp.feature.bounty;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
-import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.UUID;
 import java.util.logging.Level;
 import onzesmp.feature.sellconfirm.SellGuard230;
 
@@ -23,7 +17,6 @@ public final class FeaturePatch230 {
     public static synchronized void install(Object plugin) {
         if (initialized) return;
         initialized = true;
-        installTags(plugin);
         try {
             Bounty230.install(plugin);
         } catch (Throwable error) {
@@ -39,95 +32,9 @@ public final class FeaturePatch230 {
             call(
                     logger,
                     "info",
-                    "Patch 230 geladen: resourcepack-Hamster/Binky-tags in chat, staff tag give, bounty, sell-confirmatie en NPC-deduplicatie.");
+                    "Patch 230 geladen: bounty, sell-confirmatie en NPC-deduplicatie (tags via onzesmp.feature.tags).");
         } catch (Throwable ignored) {
         }
-    }
-
-    private static void installTags(Object plugin) {
-        try {
-            ensureTags();
-            hookTagsCommand(plugin);
-        } catch (Throwable error) {
-            log(plugin, "Tag-uitbreiding kon niet worden gestart", error);
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static void ensureTags() throws Exception {
-        Class<?> owner = Class.forName("onzesmp.plugin.extra.SurvivalPlus148");
-        Field field = owner.getDeclaredField("TAGS");
-        field.setAccessible(true);
-        Map<String, Object> tags = (Map<String, Object>) field.get(null);
-        Class<?> tagClass = Class.forName("onzesmp.plugin.extra.SurvivalPlus148$Tag");
-        Constructor<?> ctor = tagClass.getDeclaredConstructor(
-                String.class, String.class, String.class, String.class, String.class, long.class);
-        ctor.setAccessible(true);
-        tags.putIfAbsent(
-                "hamster", ctor.newInstance("hamster", "Hamster", "\u00a7d", "Door staff gegeven", "staff", 0L));
-        tags.putIfAbsent("binky", ctor.newInstance("binky", "Binky", "\u00a79", "Door staff gegeven", "staff", 0L));
-    }
-
-    private static void hookTagsCommand(Object plugin) throws Exception {
-        Object command = call(plugin, "getCommand", "tags");
-        if (command == null) throw new IllegalStateException("Command 'tags' ontbreekt.");
-        Object oldExecutor = call(command, "getExecutor");
-        Class<?> executorType = Class.forName("org.bukkit.command.CommandExecutor");
-        InvocationHandler handler = (proxy, method, args) -> {
-            if (method.getDeclaringClass() == Object.class) return objectMethod(proxy, method, args);
-            if (!method.getName().equals("onCommand") || args == null || args.length != 4) return null;
-            String[] commandArgs = (String[]) args[3];
-            if (commandArgs != null && commandArgs.length > 0 && commandArgs[0].equalsIgnoreCase("give")) {
-                return giveTag(plugin, args[0], commandArgs);
-            }
-            return oldExecutor == null ? Boolean.TRUE : call(oldExecutor, "onCommand", args);
-        };
-        Object executor = Proxy.newProxyInstance(executorType.getClassLoader(), new Class<?>[] {executorType}, handler);
-        call(command, "setExecutor", executor);
-    }
-
-    private static boolean giveTag(Object plugin, Object sender, String[] args) throws Exception {
-        if (!Boolean.TRUE.equals(call(sender, "hasPermission", "onzesmp.tags.admin"))) {
-            message(sender, "\u00a7cAlleen staff mag tags uitdelen.");
-            return true;
-        }
-        if (args.length != 3) {
-            message(sender, "\u00a7eGebruik: /tag give <speler> <hamster|binky>");
-            return true;
-        }
-        try {
-            String tagId = args[2].toLowerCase(Locale.ROOT);
-            if (!tagId.equals("hamster") && !tagId.equals("binky")) {
-                message(sender, "\u00a7cOnbekende tag. Kies Hamster of Binky.");
-                return true;
-            }
-            Object offline = staticCall("org.bukkit.Bukkit", "getOfflinePlayer", args[1]);
-            UUID uuid = (UUID) call(offline, "getUniqueId");
-            if (uuid == null) {
-                message(sender, "\u00a7cSpeler niet gevonden.");
-                return true;
-            }
-            Properties data = (Properties) staticField("onzesmp.plugin.extra.SurvivalPlus148", "DATA");
-            data.setProperty("stafftag." + uuid + "." + tagId, "true");
-            data.setProperty("tag." + uuid, tagId);
-            invokeStatic("onzesmp.plugin.extra.SurvivalPlus148", "saveAsync");
-            String name = String.valueOf(call(offline, "getName"));
-            if (name.equals("null") || name.isBlank()) name = args[1];
-            message(
-                    sender,
-                    "\u00a7aTag " + (tagId.equals("hamster") ? "\u00a7dHamster" : "\u00a79Binky")
-                            + " \u00a7ais gegeven aan " + name + ".");
-            Object online = staticCall("org.bukkit.Bukkit", "getPlayer", uuid);
-            if (online != null)
-                message(
-                        online,
-                        "\u00a7aStaff heeft je de tag " + (tagId.equals("hamster") ? "\u00a7dHamster" : "\u00a79Binky")
-                                + " \u00a7agegeven.");
-        } catch (Throwable error) {
-            log(plugin, "Uitdelen van een tag is mislukt", error);
-            message(sender, "\u00a7cDe tag kon niet worden uitgedeeld. Bekijk de serverlog.");
-        }
-        return true;
     }
 
     public static boolean hasGrantedTag(Object tag, Object player) {

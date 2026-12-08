@@ -19,6 +19,11 @@ public final class NametagBadgeSync158 {
     }
 
     public static synchronized void init(Object object) {
+        // TAB gebruikt nu %luckperms-suffix%; de oude prefix-override met glyphs is uit.
+        return;
+    }
+
+    private static synchronized void initOriginal(Object object) {
         if (initialized || object == null) {
             return;
         }

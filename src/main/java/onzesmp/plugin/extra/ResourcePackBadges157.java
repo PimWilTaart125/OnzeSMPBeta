@@ -4,7 +4,6 @@
 package onzesmp.plugin.extra;
 
 import java.util.Locale;
-import onzesmp.feature.bounty.FeaturePatch230;
 
 public final class ResourcePackBadges157 {
     private ResourcePackBadges157() {
@@ -183,7 +182,8 @@ public final class ResourcePackBadges157 {
     }
 
     public static String glyph(String string) {
-        return FeaturePatch230.resourcePackGlyph(string);
+        // Geen custom resource pack meer: tags gebruiken Unicode-iconen via LuckPerms suffix.
+        return null;
     }
 }
 
