@@ -295,6 +295,38 @@ public final class FancyCrateSystem {
         }
         Object object4 = object.getClass().getMethod("getPlayer", new Class[0]).invoke(object, new Object[0]);
         object.getClass().getMethod("setCancelled", Boolean.TYPE).invoke(object, true);
+
+        // Shift-click bulk open: als speler sneakt (shift ingedrukt) en meerdere keys heeft
+        boolean sneaking = false;
+        try {
+            sneaking = Boolean.TRUE.equals(object4.getClass().getMethod("isSneaking", new Class[0]).invoke(object4, new Object[0]));
+        } catch (Throwable ignored) {}
+
+        if (sneaking) {
+            Object object5 = FancyCrateSystem.manager();
+            if (object5 != null) {
+                Object object6 = FancyCrateSystem.crateType(string);
+                Method countMethod = FancyCrateSystem.findMethod(object5.getClass(), "countKeys", 2);
+                Method removeMethod = FancyCrateSystem.findMethod(object5.getClass(), "removeKeys", 3);
+                Method openMethod = FancyCrateSystem.findMethod(object5.getClass(), "openCrate", 2);
+                if (countMethod != null && removeMethod != null && openMethod != null) {
+                    countMethod.setAccessible(true);
+                    removeMethod.setAccessible(true);
+                    openMethod.setAccessible(true);
+                    int keyCount = ((Number) countMethod.invoke(object5, object4, object6)).intValue();
+                    if (keyCount > 1) {
+                        int removed = ((Number) removeMethod.invoke(object5, object4, object6, keyCount)).intValue();
+                        for (int i = 0; i < removed; i++) {
+                            openMethod.invoke(object5, object6, object4);
+                        }
+                        FancyCrateSystem.send(object4, "\u00a7bOnzeSMP \u00a78\u00bb \u00a7f\u2728 \u00a7a" + removed + "x " + FancyCrateSystem.tierName(string) + " \u00a7fgeopend in één keer!");
+                        FancyCrateSystem.play(object4, "entity.player.levelup", 0.8f, 1.2f);
+                        return;
+                    }
+                }
+            }
+        }
+
         String string2 = FancyCrateSystem.uuidOf(object4);
         if (!activeRolls.add(string2)) {
             FancyCrateSystem.send(object4, "\u00a7bOnzeSMP \u00a78\u00bb \u00a7f\u00a7eJe crate is al aan het rollen! \u00a77Even geduld.");
