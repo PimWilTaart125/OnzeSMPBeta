@@ -46,9 +46,6 @@ import onzesmp.plugin.update.Theme196;
 public final class ReleaseSystems160 {
     private static final String P = "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77";
     private static final String GEM_TITLE = "\u00a7b\u00a7lOnzeSMP \u00a78\u2022 \u00a7fGems Shop";
-    private static final String SPAWNER_TITLE = "\u00a7b\u00a7lOnzeSMP \u00a78\u2022 \u00a7fVirtual Spawners";
-    private static final String SPAWNER_DETAIL = "\u00a7b\u00a7lOnzeSMP \u00a78\u2022 \u00a7fSpawner: ";
-    private static final String SPAWNER_SELL = "\u00a7b\u00a7lOnzeSMP \u00a78\u2022 \u00a7fSpawner Sell: ";
     private static final String SELL_TITLE = "\u00a7b\u00a7lOnzeSMP \u00a78\u2022 \u00a7fSell";
     private static final DecimalFormat MONEY = new DecimalFormat("#,##0.##");
     private static final List<Object> KEEP = new CopyOnWriteArrayList<Object>();
@@ -60,11 +57,9 @@ public final class ReleaseSystems160 {
     private static final Random RNG = new Random();
     private static Object plugin;
     private static Object economy;
-    private static File spawnerDataFile;
     private static File spawnerCfgFile;
     private static File sellCfgFile;
     private static File wCfgFile;
-    private static Properties spawnerData;
     private static Properties spawnerCfg;
     private static Properties sellCfg;
     private static Properties wCfg;
@@ -85,14 +80,13 @@ public final class ReleaseSystems160 {
             economy = ReleaseSystems160.findFieldValue(plugin, "economyManager");
             ReleaseSystems160.loadFiles();
             ReleaseSystems160.hookCommand("gemsshop", ReleaseSystems160::cmdGemsShop);
-            ReleaseSystems160.hookCommand("spawners", ReleaseSystems160::cmdSpawners);
             ReleaseSystems160.hookCommand("sell", ReleaseSystems160::cmdSell);
             ReleaseSystems160.registerEvent("org.bukkit.event.inventory.InventoryClickEvent", ReleaseSystems160::onClick);
             ReleaseSystems160.registerEvent("org.bukkit.event.inventory.InventoryDragEvent", ReleaseSystems160::onDrag);
             ReleaseSystems160.registerEvent("org.bukkit.event.inventory.InventoryCloseEvent", ReleaseSystems160::onClose);
             ReleaseSystems160.registerEvent("org.bukkit.event.player.PlayerQuitEvent", ReleaseSystems160::onQuit);
             ReleaseSystems160.registerEvent("org.bukkit.event.player.AsyncPlayerChatEvent", ReleaseSystems160::onChat);
-            ReleaseSystems160.log("Release systems geladen: Gems Shop, Virtual Spawners, Sell en W Events.", false);
+            ReleaseSystems160.log("Release systems geladen: Gems Shop, Sell en W Events.", false);
         }
         catch (Throwable throwable) {
             ReleaseSystems160.log("Release systems konden niet volledig laden: " + ReleaseSystems160.root(throwable), true);
@@ -299,290 +293,6 @@ public final class ReleaseSystems160 {
         ReleaseExpansion163.buySilkSpawnerPurchase(object);
     }
 
-    private static boolean cmdSpawners(Object object, String[] stringArray) {
-        if (!ReleaseSystems160.isPlayer(object)) {
-            return true;
-        }
-        if (!ReleaseSystems160.hasPerm(object, "onzesmp.player")) {
-            return true;
-        }
-        try {
-            ReleaseSystems160.openSpawners(object);
-        }
-        catch (Throwable throwable) {
-            ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7cSpawner GUI kon niet openen.");
-            ReleaseSystems160.log(ReleaseSystems160.root(throwable), true);
-        }
-        return true;
-    }
-
-    private static void openSpawners(Object object) throws Throwable {
-        ReleaseSystems160.updateAll(object);
-        Object object2 = ReleaseSystems160.createInventory(54, SPAWNER_TITLE);
-        ReleaseSystems160.fillBorder(object2, "BLUE_STAINED_GLASS_PANE", "\u00a79");
-        String string = ReleaseSystems160.uuid(object);
-        String[] stringArray = new String[]{"zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton"};
-        int[] nArray = new int[]{10, 12, 14, 16, 28, 30};
-        for (int i = 0; i < stringArray.length; ++i) {
-            SpawnerDef spawnerDef = ReleaseSystems160.def(stringArray[i]);
-            long l = ReleaseSystems160.dataLong(string + "." + stringArray[i] + ".count", 0L);
-            long l2 = ReleaseSystems160.dataLong(string + "." + stringArray[i] + ".xp", 0L);
-            long l3 = ReleaseSystems160.totalDrops(string, stringArray[i]);
-            ReleaseSystems160.setItem(object2, nArray[i], ReleaseSystems160.item(spawnerDef.icon, "\u00a7b\u00a7l" + spawnerDef.name + " \u00a78x\u00a7f" + l, Arrays.asList("\u00a77Virtual spawners: \u00a7f" + l, "\u00a77Opgeslagen drops: \u00a7f" + l3, "\u00a77Opgeslagen XP: \u00a7e" + l2, "\u00a77Snelheid: \u00a7f1 batch / " + spawnerDef.intervalSec + "s", "\u00a77Capaciteit: \u00a7f" + spawnerDef.capacity * Math.max(1L, l), "", l > 0L ? "\u00a7eKlik om te beheren" : "\u00a78Koop via /gemsshop")));
-        }
-        ReleaseSystems160.setItem(object2, 49, ReleaseSystems160.item("AMETHYST_SHARD", "\u00a7d\u00a7lGems Shop", Arrays.asList("\u00a77Je hebt \u00a7f" + ReleaseSystems160.getGems(object) + " Gems\u00a77.", "\u00a7eKlik om /gemsshop te openen")));
-        ReleaseSystems160.openInventory(object, object2);
-    }
-
-    private static void openSpawnerDetail(Object object, String string) throws Throwable {
-        ReleaseSystems160.updateType(object, string);
-        SpawnerDef spawnerDef = ReleaseSystems160.def(string);
-        String string2 = ReleaseSystems160.uuid(object);
-        long l = ReleaseSystems160.dataLong(string2 + "." + string + ".count", 0L);
-        if (l <= 0L) {
-            ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7cJe bezit geen " + spawnerDef.name + " Spawners.");
-            return;
-        }
-        Object object2 = ReleaseSystems160.createInventory(54, SPAWNER_DETAIL + ReleaseSystems160.pretty(string));
-        ReleaseSystems160.fillBorder(object2, "CYAN_STAINED_GLASS_PANE", "\u00a7b");
-        long l2 = ReleaseSystems160.dataLong(string2 + "." + string + ".xp", 0L);
-        ReleaseSystems160.setItem(object2, 4, ReleaseSystems160.item(spawnerDef.icon, "\u00a7b\u00a7l" + spawnerDef.name + " Spawner", Arrays.asList("\u00a77Aantal: \u00a7f" + l, "\u00a77Snelheid: \u00a7f1 batch / " + spawnerDef.intervalSec + "s", "\u00a77Opslag: \u00a7f" + spawnerDef.capacity * l)));
-        int n = 19;
-        for (DropDef dropDef : spawnerDef.drops) {
-            long l3 = ReleaseSystems160.dataLong(string2 + "." + string + ".drop." + dropDef.material, 0L);
-            double d = ReleaseSystems160.sellPrice(dropDef.material);
-            ReleaseSystems160.setItem(object2, n, ReleaseSystems160.item(dropDef.material, "\u00a7f\u00a7l" + ReleaseSystems160.pretty(dropDef.material), Arrays.asList("\u00a77Opgeslagen: \u00a7f" + l3, "\u00a77Sell/stuk: \u00a7a\u20ac" + MONEY.format(d), "\u00a77Totale waarde: \u00a7a\u20ac" + MONEY.format((double)l3 * d), "", "\u00a7eKlik voor Sell GUI")));
-            n += 2;
-        }
-        ReleaseSystems160.setItem(object2, 40, ReleaseSystems160.item("EXPERIENCE_BOTTLE", "\u00a7e\u00a7lXP Ophalen", Arrays.asList("\u00a77Opgeslagen XP: \u00a7e" + l2, "", "\u00a7aKlik om alle XP op te halen")));
-        ReleaseSystems160.setItem(object2, 42, ReleaseSystems160.item("GOLD_INGOT", "\u00a7a\u00a7lSELL ALL DROPS", Arrays.asList("\u00a77Totale waarde: \u00a7a\u20ac" + MONEY.format(ReleaseSystems160.spawnerSellValue(string2, string)), "", "\u00a7aKlik om alles te verkopen")));
-        ReleaseSystems160.setItem(object2, 45, ReleaseSystems160.item("ARROW", "\u00a77Terug", Collections.singletonList("\u00a77Terug naar je spawners")));
-        ReleaseSystems160.openInventory(object, object2);
-    }
-
-    private static void openSpawnerSell(Object object, String string, String string2) throws Throwable {
-        ReleaseSystems160.updateType(object, string);
-        String string3 = ReleaseSystems160.uuid(object);
-        long l = ReleaseSystems160.dataLong(string3 + "." + string + ".drop." + string2, 0L);
-        double d = ReleaseSystems160.sellPrice(string2);
-        Object object2 = ReleaseSystems160.createInventory(27, SPAWNER_SELL + string + ":" + string2);
-        ReleaseSystems160.fillBorder(object2, "GRAY_STAINED_GLASS_PANE", "\u00a78");
-        ReleaseSystems160.setItem(object2, 4, ReleaseSystems160.item(string2, "\u00a7f\u00a7l" + ReleaseSystems160.pretty(string2), Arrays.asList("\u00a77Opgeslagen: \u00a7f" + l, "\u00a77Prijs/stuk: \u00a7a\u20ac" + MONEY.format(d))));
-        int[] nArray = new int[]{1, 5, 10, 32, 64};
-        int[] nArray2 = new int[]{10, 11, 12, 14, 15};
-        for (int i = 0; i < nArray.length; ++i) {
-            ReleaseSystems160.setItem(object2, nArray2[i], ReleaseSystems160.item("LIME_CONCRETE", "\u00a7a\u00a7lVERKOOP " + nArray[i], Collections.singletonList("\u00a77Waarde: \u00a7a\u20ac" + MONEY.format((double)Math.min(l, (long)nArray[i]) * d))));
-        }
-        ReleaseSystems160.setItem(object2, 16, ReleaseSystems160.item("EMERALD_BLOCK", "\u00a7a\u00a7lSELL ALL", Arrays.asList("\u00a77Verkoop alle \u00a7f" + l, "\u00a77Waarde: \u00a7a\u20ac" + MONEY.format((double)l * d))));
-        ReleaseSystems160.setItem(object2, 22, ReleaseSystems160.item("ARROW", "\u00a77Terug", Collections.singletonList("\u00a77Terug naar spawner")));
-        ReleaseSystems160.openInventory(object, object2);
-    }
-
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private static void collectXp(Object object, String string) {
-        String string2 = ReleaseSystems160.uuid(object);
-        if (!TX_LOCK.add("xp:" + string2 + ":" + string)) {
-            return;
-        }
-        try {
-            long l;
-            ReleaseSystems160.updateType(object, string);
-            Object object2 = DATA_LOCK;
-            synchronized (object2) {
-                block11: {
-                    l = ReleaseSystems160.dataLong(string2 + "." + string + ".xp", 0L);
-                    if (l > 0L) break block11;
-                    ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a77Geen XP opgeslagen.");
-                    return;
-                }
-                spawnerData.setProperty(string2 + "." + string + ".xp", "0");
-                ReleaseSystems160.saveSpawnerData();
-            }
-            ReleaseSystems160.callCompatible(object, "giveExp", (int)Math.min(Integer.MAX_VALUE, l));
-            ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7aJe hebt \u00a7e" + l + " XP \u00a7aopgehaald.");
-            ReleaseSystems160.play(object, "entity.experience_orb.pickup", 0.9f, 1.2f);
-        }
-        catch (Throwable throwable) {
-            ReleaseSystems160.log("XP ophalen: " + ReleaseSystems160.root(throwable), true);
-        }
-        finally {
-            TX_LOCK.remove("xp:" + string2 + ":" + string);
-        }
-    }
-
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private static void sellSpawnerDrop(Object object, String string, String string2, long l) {
-        String string3 = ReleaseSystems160.uuid(object);
-        String string4 = "sd:" + string3 + ":" + string + ":" + string2;
-        if (!TX_LOCK.add(string4)) {
-            return;
-        }
-        try {
-            double d;
-            long l2;
-            ReleaseSystems160.updateType(object, string);
-            Object object2 = DATA_LOCK;
-            synchronized (object2) {
-                long l3;
-                block16: {
-                    l3 = ReleaseSystems160.dataLong(string3 + "." + string + ".drop." + string2, 0L);
-                    long l4 = l2 = l < 0L ? l3 : Math.min(l3, l);
-                    if (l2 > 0L) break block16;
-                    ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a77Niets om te verkopen.");
-                    return;
-                }
-                d = (double)l2 * ReleaseSystems160.sellPrice(string2);
-                spawnerData.setProperty(string3 + "." + string + ".drop." + string2, Long.toString(l3 - l2));
-                ReleaseSystems160.saveSpawnerData();
-            }
-            if (!ReleaseSystems160.deposit(object, d)) {
-                object2 = DATA_LOCK;
-                synchronized (object2) {
-                    String string5 = string3 + "." + string + ".drop." + string2;
-                    spawnerData.setProperty(string5, Long.toString(ReleaseSystems160.dataLong(string5, 0L) + l2));
-                    ReleaseSystems160.saveSpawnerData();
-                }
-                ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7cVerkoop geannuleerd: economy kon niet worden bijgewerkt.");
-                return;
-            }
-            ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7aVerkocht \u00a7f" + l2 + "x " + ReleaseSystems160.pretty(string2) + " \u00a7avoor \u20ac" + MONEY.format(d) + "\u00a7a.");
-        }
-        catch (Throwable throwable) {
-            ReleaseSystems160.log("Spawner sell: " + ReleaseSystems160.root(throwable), true);
-        }
-        finally {
-            TX_LOCK.remove(string4);
-        }
-    }
-
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private static void sellAllSpawnerDrops(Object object, String string) {
-        String string2 = ReleaseSystems160.uuid(object);
-        String string3 = "sall:" + string2 + ":" + string;
-        if (!TX_LOCK.add(string3)) {
-            return;
-        }
-        LinkedHashMap<CallSite, Long> linkedHashMap = new LinkedHashMap<CallSite, Long>();
-        try {
-            ReleaseSystems160.updateType(object, string);
-            SpawnerDef spawnerDef = ReleaseSystems160.def(string);
-            double d = 0.0;
-            long l = 0L;
-            Object object2 = DATA_LOCK;
-            synchronized (object2) {
-                block24: {
-                    for (DropDef object3 : spawnerDef.drops) {
-                        String string4 = string2 + "." + string + ".drop." + object3.material;
-                        long l2 = ReleaseSystems160.dataLong(string4, 0L);
-                        if (l2 <= 0L) continue;
-                        linkedHashMap.put((CallSite)((Object)string4), l2);
-                        d += (double)l2 * ReleaseSystems160.sellPrice(object3.material);
-                        l += l2;
-                        spawnerData.setProperty(string4, "0");
-                    }
-                    if (l != 0L) break block24;
-                    ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a77Geen drops om te verkopen.");
-                    return;
-                }
-                ReleaseSystems160.saveSpawnerData();
-            }
-            if (!ReleaseSystems160.deposit(object, d)) {
-                object2 = DATA_LOCK;
-                synchronized (object2) {
-                    for (Map.Entry entry : linkedHashMap.entrySet()) {
-                        spawnerData.setProperty((String)entry.getKey(), Long.toString(ReleaseSystems160.dataLong((String)entry.getKey(), 0L) + (Long)entry.getValue()));
-                    }
-                    ReleaseSystems160.saveSpawnerData();
-                }
-                ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7cSELL ALL geannuleerd: economy kon niet worden bijgewerkt. Drops zijn hersteld.");
-                return;
-            }
-            ReleaseSystems160.send(object, "\u00a7b\u00a7lOnzeSMP \u00a78\u00bb \u00a77\u00a7aSELL ALL: \u00a7f" + l + " items \u00a77\u2192 \u00a7a\u20ac" + MONEY.format(d));
-        }
-        catch (Throwable throwable) {
-            try {
-                Object object4 = DATA_LOCK;
-                synchronized (object4) {
-                    for (Map.Entry entry : linkedHashMap.entrySet()) {
-                        if (ReleaseSystems160.dataLong((String)entry.getKey(), 0L) != 0L) continue;
-                        spawnerData.setProperty((String)entry.getKey(), Long.toString((Long)entry.getValue()));
-                    }
-                    ReleaseSystems160.saveSpawnerData();
-                }
-            }
-            catch (Throwable throwable2) {
-                // empty catch block
-            }
-            ReleaseSystems160.log("Spawner sell-all: " + ReleaseSystems160.root(throwable), true);
-        }
-        finally {
-            TX_LOCK.remove(string3);
-        }
-    }
-
-    private static void updateAll(Object object) {
-        for (String string : new String[]{"zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton"}) {
-            ReleaseSystems160.updateType(object, string);
-        }
-    }
-
-    /*
-     * WARNING - Removed try catching itself - possible behaviour change.
-     */
-    private static void updateType(Object object, String string) {
-        try {
-            String string2 = ReleaseSystems160.uuid(object);
-            SpawnerDef spawnerDef = ReleaseSystems160.def(string);
-            long l = ReleaseSystems160.dataLong(string2 + "." + string + ".count", 0L);
-            if (l <= 0L) {
-                return;
-            }
-            Object object2 = DATA_LOCK;
-            synchronized (object2) {
-                long l2 = System.currentTimeMillis();
-                long l3 = ReleaseSystems160.dataLong(string2 + "." + string + ".last", l2);
-                long l4 = (long)spawnerDef.intervalSec * 1000L;
-                long l5 = (l2 - l3) / l4;
-                if (l5 <= 0L) {
-                    return;
-                }
-                long l6 = spawnerDef.capacity * l;
-                long l7 = ReleaseSystems160.totalDrops(string2, string);
-                long l8 = Math.max(0L, l6 - l7);
-                if (l8 > 0L) {
-                    for (DropDef dropDef : spawnerDef.drops) {
-                        if (l8 <= 0L) break;
-                        double d = (double)l5 * (double)l * (double)dropDef.amount * dropDef.chance;
-                        long l9 = (long)Math.floor(d);
-                        if (RNG.nextDouble() < d - (double)l9) {
-                            ++l9;
-                        }
-                        l9 = Math.min(l9, l8);
-                        String string3 = string2 + "." + string + ".drop." + dropDef.material;
-                        spawnerData.setProperty(string3, Long.toString(ReleaseSystems160.dataLong(string3, 0L) + l9));
-                        l8 -= l9;
-                    }
-                }
-                String string4 = string2 + "." + string + ".xp";
-                long l10 = ReleaseSystems160.dataLong(string4, 0L);
-                long l11 = Math.max(1000L, spawnerDef.capacity * l * 4L);
-                l10 = Math.min(l11, l10 + l5 * l * (long)spawnerDef.xpPerCycle);
-                spawnerData.setProperty(string4, Long.toString(l10));
-                spawnerData.setProperty(string2 + "." + string + ".last", Long.toString(l3 + l5 * l4));
-                ReleaseSystems160.saveSpawnerData();
-            }
-        }
-        catch (Throwable throwable) {
-            ReleaseSystems160.log("Spawner productie: " + ReleaseSystems160.root(throwable), true);
-        }
-    }
-
     private static boolean cmdSell(Object object, String[] stringArray) {
         if (!ReleaseSystems160.isPlayer(object)) {
             return true;
@@ -759,37 +469,6 @@ public final class ReleaseSystems160 {
                 ReleaseSystems160.handleGemClick(object3, n);
                 return;
             }
-            if (string.equals(ReleaseSystems160.strip(SPAWNER_TITLE))) {
-                ReleaseSystems160.cancel(object);
-                if (n < 0) {
-                    return;
-                }
-                ReleaseSystems160.handleSpawnerMainClick(object3, n);
-                return;
-            }
-            if (string.startsWith(ReleaseSystems160.strip(SPAWNER_DETAIL))) {
-                ReleaseSystems160.cancel(object);
-                if (n < 0) {
-                    return;
-                }
-                String string3 = ReleaseSystems160.unpretty(string.substring(ReleaseSystems160.strip(SPAWNER_DETAIL).length()));
-                ReleaseSystems160.handleSpawnerDetailClick(object3, string3, n);
-                return;
-            }
-            if (string.startsWith(ReleaseSystems160.strip(SPAWNER_SELL))) {
-                ReleaseSystems160.cancel(object);
-                if (n < 0) {
-                    return;
-                }
-                String string4 = string.substring(ReleaseSystems160.strip(SPAWNER_SELL).length());
-                int n2 = string4.indexOf(58);
-                if (n2 > 0) {
-                    String string5 = string4.substring(0, n2);
-                    String string6 = string4.substring(n2 + 1);
-                    ReleaseSystems160.handleSpawnerSellClick(object3, string5, string6, n);
-                }
-                return;
-            }
             if (string.equals(ReleaseSystems160.strip(SELL_TITLE))) {
                 if (string2.contains("SHIFT") || string2.equals("NUMBER_KEY") || string2.equals("SWAP_OFFHAND") || string2.equals("DOUBLE_CLICK") || string2.contains("DROP")) {
                     ReleaseSystems160.cancel(object);
@@ -838,7 +517,7 @@ public final class ReleaseSystems160 {
                 }
                 return;
             }
-            if (string.equals(ReleaseSystems160.strip(GEM_TITLE)) || string.equals(ReleaseSystems160.strip(SPAWNER_TITLE)) || string.startsWith(ReleaseSystems160.strip(SPAWNER_DETAIL)) || string.startsWith(ReleaseSystems160.strip(SPAWNER_SELL))) {
+            if (string.equals(ReleaseSystems160.strip(GEM_TITLE))) {
                 ReleaseSystems160.cancel(object);
             }
         }
@@ -889,63 +568,14 @@ public final class ReleaseSystems160 {
         }
     }
 
-    private static void handleSpawnerMainClick(Object object, int n) throws Throwable {
-        Map<Integer, String> map = Map.of(10, "zombie", 12, "spider", 14, "creeper", 16, "iron_golem", 28, "breeze", 30, "skeleton");
-        if (map.containsKey(n)) {
-            ReleaseSystems160.openSpawnerDetail(object, map.get(n));
-        } else if (n == 49) {
-            ReleaseSystems160.openGemsShop(object);
-        }
-    }
-
-    private static void handleSpawnerDetailClick(Object object, String string, int n) throws Throwable {
-        SpawnerDef spawnerDef = ReleaseSystems160.def(string);
-        if (n == 45) {
-            ReleaseSystems160.openSpawners(object);
-            return;
-        }
-        if (n == 40) {
-            ReleaseSystems160.collectXp(object, string);
-            ReleaseSystems160.openSpawnerDetail(object, string);
-            return;
-        }
-        if (n == 42) {
-            ReleaseSystems160.sellAllSpawnerDrops(object, string);
-            ReleaseSystems160.openSpawnerDetail(object, string);
-            return;
-        }
-        int n2 = 19;
-        for (DropDef dropDef : spawnerDef.drops) {
-            if (n == n2) {
-                ReleaseSystems160.openSpawnerSell(object, string, dropDef.material);
-                return;
-            }
-            n2 += 2;
-        }
-    }
-
-    private static void handleSpawnerSellClick(Object object, String string, String string2, int n) throws Throwable {
-        if (n == 22) {
-            ReleaseSystems160.openSpawnerDetail(object, string);
-            return;
-        }
-        Map<Integer, Long> map = Map.of(10, 1L, 11, 5L, 12, 10L, 14, 32L, 15, 64L, 16, -1L);
-        if (map.containsKey(n)) {
-            ReleaseSystems160.sellSpawnerDrop(object, string, string2, map.get(n));
-            ReleaseSystems160.openSpawnerSell(object, string, string2);
-        }
-    }
-
     private static void loadFiles() throws Throwable {
         File file = (File)ReleaseSystems160.call0(plugin, "getDataFolder");
         if (!file.exists()) {
             file.mkdirs();
         }
-        spawnerDataFile = new File(file, "virtual-spawners.properties");
         spawnerCfgFile = new File(file, "virtual-spawners-config.properties");
         sellCfgFile = new File(file, "sell-prices.properties");
         wCfgFile = new File(file, "w-event.properties");
-        spawnerData = ReleaseSystems160.loadProps(spawnerDataFile);
         spawnerCfg = ReleaseSystems160.loadProps(spawnerCfgFile);
         sellCfg = ReleaseSystems160.loadProps(sellCfgFile);
         wCfg = ReleaseSystems160.loadProps(wCfgFile);
@@ -1080,42 +710,8 @@ public final class ReleaseSystems160 {
         return new SpawnerDef(string, string2, string3, l, n, n2, l2, arrayList);
     }
 
-    private static long totalDrops(String string, String string2) {
-        long l = 0L;
-        for (DropDef dropDef : ReleaseSystems160.def((String)string2).drops) {
-            l += ReleaseSystems160.dataLong(string + "." + string2 + ".drop." + dropDef.material, 0L);
-        }
-        return l;
-    }
-
-    private static double spawnerSellValue(String string, String string2) {
-        double d = 0.0;
-        for (DropDef dropDef : ReleaseSystems160.def((String)string2).drops) {
-            d += (double)ReleaseSystems160.dataLong(string + "." + string2 + ".drop." + dropDef.material, 0L) * ReleaseSystems160.sellPrice(dropDef.material);
-        }
-        return d;
-    }
-
     private static double sellPrice(String string) {
         return ReleaseSystems160.doubleProp(sellCfg, string.toUpperCase(Locale.ROOT), 0.0);
-    }
-
-    private static long dataLong(String string, long l) {
-        try {
-            return Long.parseLong(spawnerData.getProperty(string, Long.toString(l)));
-        }
-        catch (Exception exception) {
-            return l;
-        }
-    }
-
-    private static void saveSpawnerData() {
-        try {
-            ReleaseSystems160.saveProps(spawnerDataFile, spawnerData, "OnzeSMP virtual spawner player data");
-        }
-        catch (Exception exception) {
-            throw new RuntimeException(exception);
-        }
     }
 
     private static void hookCommand(String string, Cmd cmd) throws Throwable {
@@ -1316,15 +912,6 @@ public final class ReleaseSystems160 {
         }
         catch (Throwable throwable) {
             // empty catch block
-        }
-    }
-
-    private static void fillBorder(Object object, String string, String string2) throws Throwable {
-        for (int i = 0; i < 54; ++i) {
-            int n = i / 9;
-            int n2 = i % 9;
-            if (n != 0 && n != 5 && n2 != 0 && n2 != 8) continue;
-            ReleaseSystems160.setItem(object, i, ReleaseSystems160.item(string, string2, Collections.emptyList()));
         }
     }
 
@@ -1637,10 +1224,6 @@ public final class ReleaseSystems160 {
             stringBuilder.append(Character.toUpperCase(string3.charAt(0))).append(string3.substring(1));
         }
         return stringBuilder.toString();
-    }
-
-    private static String unpretty(String string) {
-        return ReleaseSystems160.norm(string.trim());
     }
 
     private static String strip(String string) {

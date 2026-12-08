@@ -158,39 +158,8 @@ public final class SpecialCrateLabels149 {
     }
 
     private static void spawnLine(String string, String string2, String string3) throws Throwable {
-        Class<?> clazz;
-        Enum enum_;
-        String[] stringArray = SpecialCrateLabels149.parseKey(string);
-        if (stringArray == null) {
-            return;
-        }
-        Object object = SpecialCrateLabels149.call0(plugin, "getServer");
-        Object object2 = SpecialCrateLabels149.callCompatible(object, "getWorld", stringArray[0]);
-        if (object2 == null) {
-            return;
-        }
-        int n = Integer.parseInt(stringArray[1]);
-        int n2 = Integer.parseInt(stringArray[2]);
-        int n3 = Integer.parseInt(stringArray[3]);
-        ClassLoader classLoader = plugin.getClass().getClassLoader();
-        Class<?> clazz2 = Class.forName("org.bukkit.World", true, classLoader);
-        Class<?> clazz3 = Class.forName("org.bukkit.Location", true, classLoader);
-        Object obj = clazz3.getConstructor(clazz2, Double.TYPE, Double.TYPE, Double.TYPE).newInstance(object2, (double)n + 0.5, (double)n2 + (string3.equals("title") ? 1.75 : 1.48), (double)n3 + 0.5);
-        Object object3 = SpecialCrateLabels149.callCompatible(object2, "spawnEntity", obj, enum_ = Enum.valueOf((clazz = Class.forName("org.bukkit.entity.EntityType", true, classLoader)).asSubclass(Enum.class), "ARMOR_STAND"));
-        if (object3 == null) {
-            return;
-        }
-        String string4 = string3.equals("title") ? (string2.equals("DAILY") ? "\u00a7b\u00a7l\u2726 DAILY CRATE \u2726" : "\u00a7d\u00a7l\u2726 WEEKLY CRATE \u2726") : (string2.equals("DAILY") ? "\u00a7eRight-click \u00a77to open \u2022 Daily Key" : "\u00a76Right-click \u00a77to open \u2022 Weekly Key");
-        SpecialCrateLabels149.tryCall(object3, "setVisible", false);
-        SpecialCrateLabels149.tryCall(object3, "setGravity", false);
-        SpecialCrateLabels149.tryCall(object3, "setMarker", true);
-        SpecialCrateLabels149.tryCall(object3, "setSmall", true);
-        SpecialCrateLabels149.tryCall(object3, "setInvulnerable", true);
-        SpecialCrateLabels149.tryCall(object3, "setCustomName", string4);
-        SpecialCrateLabels149.tryCall(object3, "setCustomNameVisible", true);
-        SpecialCrateLabels149.tryCall(object3, "setPersistent", false);
-        SpecialCrateLabels149.tryCall(object3, "addScoreboardTag", TAG_PREFIX + string + ":" + string3);
-        KEEP.add(object3);
+        // Daily/weekly labels worden als TEXT_DISPLAY beheerd door CrateDisplaySystem.
+        // Bewust geen armor stand meer spawnen.
     }
 
     private static String[] parseKey(String string) {

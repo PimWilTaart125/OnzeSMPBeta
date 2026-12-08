@@ -886,14 +886,6 @@ commands:
     usage: /redstoneonline
     description: Selecteer een gebied voor permanent geladen redstonechunks.
     permission: onzesmp.redstone.admin
-  spawners:
-    usage: /spawners
-    description: Open je OnzeSMP Virtual Spawners GUI.
-    aliases:
-    - spawner
-    - spawnergui
-    - virtualspawners
-    permission: onzesmp.player
   sell:
     usage: /sell [confirm|cancel]
     description: Verkoop verkoopbare items met de OnzeSMP Sell GUI.

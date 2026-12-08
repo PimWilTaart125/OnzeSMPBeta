@@ -1065,6 +1065,30 @@ public final class PlaceableGemSpawnerSystem {
         return false;
     }
 
+    /** UUID's van spelers die deze geplaatste spawner mogen openen. */
+    private List<String> spawnerTrustedIds(String key) {
+        List<String> ids = new ArrayList<>();
+        String raw = data.getProperty(key + ".trust", "");
+        for (String part : raw.split(",")) {
+            String id = part.trim();
+            if (id.isEmpty() || containsIgnoreCase(ids, id)) continue;
+            ids.add(id);
+        }
+        return ids;
+    }
+
+    private void setSpawnerTrustedIds(String key, List<String> ids) {
+        if (ids.isEmpty()) data.remove(key + ".trust");
+        else data.setProperty(key + ".trust", String.join(",", ids));
+        dirty = true;
+    }
+
+    private void restoreSpawnerTrust(String key, String oldTrust) {
+        if (oldTrust == null) data.remove(key + ".trust");
+        else data.setProperty(key + ".trust", oldTrust);
+        dirty = true;
+    }
+
     private boolean isTeamMode(String key) {
         return Boolean.parseBoolean(sellChestData.getProperty(key + ".team", "false"));
     }
@@ -1441,9 +1465,9 @@ public final class PlaceableGemSpawnerSystem {
                 }
                 return;
             }
-            if (!canManage(player, key)) {
+            if (!canOpenSpawner(player, key)) {
                 cancel(event);
-                send(player, "§cAlleen de eigenaar of staff kan deze spawner beheren.");
+                send(player, "§cAlleen de eigenaar, trusted spelers of staff kunnen deze spawner openen.");
                 return;
             }
             cancel(event);
@@ -1821,8 +1845,8 @@ public final class PlaceableGemSpawnerSystem {
             cancel(event);
             Object player = call(event, "getWhoClicked");
             if (!type("org.bukkit.entity.Player").isInstance(player)) return;
-            if (session.key != null && !canManage(player, session.key)) {
-                send(player, "§cJe mag deze spawner niet beheren.");
+            if (session.key != null && !canOpenSpawner(player, session.key)) {
+                send(player, "§cJe mag deze spawner niet openen.");
                 call(player, "closeInventory");
                 return;
             }
@@ -1862,7 +1886,17 @@ public final class PlaceableGemSpawnerSystem {
                 else if (slot == 13) toggleMob(player, session.key);
                 else if (slot == 15) summonXp(player, session.key);
                 else if (slot == 22) openUpgrades(player, session.key);
+                else if (slot == 18) openTrustPicker(player, session.key, 0);
                 else if (slot == 26) call(player, "closeInventory");
+            } else if ("trust".equals(session.mode)) {
+                if (slot == 8) {
+                    int page = session.page + 1;
+                    if (page * 8 >= session.targets.size()) page = 0;
+                    openTrustPicker(player, session.key, page);
+                } else if (slot < 8 && slot < session.targets.size()) {
+                    toggleSpawnerTrust(player, session.key, session.targets.get(slot));
+                    openTrustPicker(player, session.key, session.page);
+                }
             } else if ("items".equals(session.mode)) {
                 if (slot == 45) openMain(player, session.key);
                 else if (slot == 47) sellAll(player, session.key);
@@ -2114,6 +2148,10 @@ public final class PlaceableGemSpawnerSystem {
             set(inv, 22, icon("ANVIL", 1, "§d§lSpawner Upgrades", List.of(
                     "§7Opslagupgrade: §f" + intValue(key + ".capacity-level", 0),
                     "§7Snelheidsupgrade: §f" + intValue(key + ".speed-level", 0), "", "§aKlik om upgrades te bekijken.")));
+            int trustedCount = spawnerTrustedIds(key).size();
+            set(inv, 18, icon("PLAYER_HEAD", 1, "§b§lTrust Management", List.of(
+                    "§7Beheer wie deze spawner mag openen.", "§7Trusted spelers: §f" + trustedCount, "",
+                    "§aKlik om spelers te trusten of te untrusten.")));
             set(inv, 26, icon("BARRIER", 1, "§cSluiten", List.of("§7Menu sluiten.")));
             show(player, inv, new MenuSession(key, "main"));
         } catch (Throwable error) { logger.log(Level.WARNING, "Spawner hoofdmenu", root(error)); }
@@ -2165,6 +2203,44 @@ public final class PlaceableGemSpawnerSystem {
             set(inv, 22, icon("ARROW", 1, "§7Terug", List.of("§7Terug naar spawner.")));
             show(player, inv, new MenuSession(key, "upgrades"));
         } catch (Throwable error) { logger.log(Level.WARNING, "Spawner upgrades menu", root(error)); }
+    }
+
+    /** 1x9 beheermenu met hoofden van online spelers; klik wisselt trust, slot 8 bladert verder. */
+    private void openTrustPicker(Object player, String key, int page) {
+        try {
+            if (!canManage(player, key)) {
+                send(player, "§cAlleen de eigenaar of staff kan de trust instellen.");
+                return;
+            }
+            List<Object> online = new ArrayList<>();
+            Object players = call(type("org.bukkit.Bukkit"), "getOnlinePlayers");
+            if (players instanceof Iterable<?> iterable)
+                for (Object candidate : iterable) if (candidate != null) online.add(candidate);
+            online.sort((left, right) -> String.valueOf(call(left, "getName"))
+                    .compareToIgnoreCase(String.valueOf(call(right, "getName"))));
+            List<String> trusted = spawnerTrustedIds(key);
+            List<Object> visible = new ArrayList<>();
+            int from = page * 8;
+            for (int i = from; i < Math.min(from + 8, online.size()); i++) visible.add(online.get(i));
+            int pages = Math.max(1, (online.size() + 7) / 8);
+            Object inv = inventory(9, "§bSpawner Trust §8• §f" + (page + 1) + "/" + pages);
+            for (int i = 0; i < visible.size(); i++) {
+                Object target = visible.get(i);
+                String name = String.valueOf(call(target, "getName"));
+                boolean trustedAlready = containsIgnoreCase(trusted, uuid(target));
+                List<String> lore = new ArrayList<>();
+                lore.add("§7Speler: §f" + name);
+                lore.add("§7Status: " + (trustedAlready ? "§aTrusted" : "§cNiet trusted"));
+                lore.add("");
+                lore.add(trustedAlready ? "§cKlik om te untrusten." : "§aKlik om te trusten.");
+                set(inv, i, playerHead(target, "§e§l" + name, lore));
+            }
+            if (online.size() > from + 8) set(inv, 8, icon("ARROW", 1, "§b§lVolgende pagina", List.of(
+                    "§7Nog §f" + (online.size() - from - 8) + " §7spelers.", "", "§aKlik voor de volgende pagina.")));
+            show(player, inv, new MenuSession(key, "trust", page, visible));
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Spawner trust menu", root(error));
+        }
     }
 
     private void show(Object player, Object inventory, MenuSession session) {
@@ -2765,6 +2841,73 @@ public final class PlaceableGemSpawnerSystem {
     private boolean canManage(Object player, String key) {
         if (hasPermission(player, "onzesmp.spawners.admin") || hasPermission(player, "onzesmp.admin")) return true;
         return uuid(player).equalsIgnoreCase(data.getProperty(key + ".owner", ""));
+    }
+
+    private boolean canOpenSpawner(Object player, String key) {
+        return canManage(player, key) || containsIgnoreCase(spawnerTrustedIds(key), uuid(player));
+    }
+
+    private void toggleSpawnerTrust(Object sender, String key, Object target) {
+        if (containsIgnoreCase(spawnerTrustedIds(key), uuid(target))) untrustSpawnerPlayer(sender, key, target);
+        else trustSpawnerPlayer(sender, key, target);
+    }
+
+    private void trustSpawnerPlayer(Object sender, String key, Object target) {
+        if (!canManage(sender, key)) {
+            send(sender, "§cAlleen de eigenaar of staff kan de trust instellen.");
+            return;
+        }
+        String id = uuid(target);
+        String name = String.valueOf(call(target, "getName"));
+        if (id == null || id.isEmpty()) {
+            send(sender, "§cDie speler kon niet worden gevonden.");
+            return;
+        }
+        if (id.equalsIgnoreCase(data.getProperty(key + ".owner", ""))) {
+            send(sender, "§cDe eigenaar kan niet als trusted speler worden toegevoegd.");
+            return;
+        }
+        if (id.equalsIgnoreCase(uuid(sender))) {
+            send(sender, "§cJe kunt jezelf niet trusten.");
+            return;
+        }
+        List<String> trusted = spawnerTrustedIds(key);
+        if (containsIgnoreCase(trusted, id)) {
+            send(sender, "§eDie speler is al trusted op deze spawner.");
+            return;
+        }
+        trusted.add(id);
+        String oldTrust = data.getProperty(key + ".trust");
+        setSpawnerTrustedIds(key, trusted);
+        if (!saveNow()) {
+            restoreSpawnerTrust(key, oldTrust);
+            send(sender, "§cTrust kon niet worden opgeslagen.");
+            return;
+        }
+        send(sender, "§a§f" + name + " §ais trusted. Nog §f" + trusted.size() + "§a trusted speler(s).");
+    }
+
+    private void untrustSpawnerPlayer(Object sender, String key, Object target) {
+        if (!canManage(sender, key)) {
+            send(sender, "§cAlleen de eigenaar of staff kan de trust instellen.");
+            return;
+        }
+        String id = uuid(target);
+        String name = String.valueOf(call(target, "getName"));
+        List<String> trusted = spawnerTrustedIds(key);
+        if (id == null || !containsIgnoreCase(trusted, id)) {
+            send(sender, "§cDie speler is niet trusted op deze spawner.");
+            return;
+        }
+        trusted.removeIf(known -> known.equalsIgnoreCase(id));
+        String oldTrust = data.getProperty(key + ".trust");
+        setSpawnerTrustedIds(key, trusted);
+        if (!saveNow()) {
+            restoreSpawnerTrust(key, oldTrust);
+            send(sender, "§cTrust kon niet worden opgeslagen.");
+            return;
+        }
+        send(sender, "§a§f" + name + " §ais niet langer trusted. Nog §f" + trusted.size() + "§a trusted speler(s).");
     }
 
     private boolean canManageAutoChest(Object player, String key) {
@@ -3572,6 +3715,25 @@ public final class PlaceableGemSpawnerSystem {
         return construct(type("org.bukkit.inventory.ItemStack"), type, Math.max(1, amount));
     }
 
+    private Object playerHead(Object player, String title, List<String> lore) {
+        Object item = icon("PLAYER_HEAD", 1, title, lore);
+        try {
+            Object meta = call(item, "getItemMeta");
+            Method setOwning = null;
+            for (Method method : meta.getClass().getMethods())
+                if (method.getName().equals("setOwningPlayer") && method.getParameterCount() == 1) {
+                    setOwning = method;
+                    break;
+                }
+            if (setOwning != null) {
+                setOwning.setAccessible(true);
+                setOwning.invoke(meta, player);
+            } else call(meta, "setOwner", String.valueOf(call(player, "getName")));
+            call(item, "setItemMeta", meta);
+        } catch (Throwable ignored) { }
+        return item;
+    }
+
     private void border(Object inv, String material, String title) {
         Object pane = icon(material, 1, title, List.of());
         int size = ((Number) call(inv, "getSize")).intValue();
@@ -3768,5 +3930,7 @@ public final class PlaceableGemSpawnerSystem {
         }
     }
 
-    private record MenuSession(String key, String mode) { }
+    private record MenuSession(String key, String mode, int page, List<Object> targets) {
+        MenuSession(String key, String mode) { this(key, mode, 0, List.of()); }
+    }
 }

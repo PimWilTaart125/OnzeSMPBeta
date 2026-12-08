@@ -231,35 +231,9 @@ public final class CreateCrateBridge {
     }
 
     private static void spawnHologram(Object object, Object object2, String string) {
-        try {
-            Object object3 = object2.getClass().getMethod("getLocation", new Class[0]).invoke(object2, new Object[0]);
-            Object object4 = object2.getClass().getMethod("getWorld", new Class[0]).invoke(object2, new Object[0]);
-            ClassLoader classLoader = object.getClass().getClassLoader();
-            Class<?> clazz = Class.forName("org.bukkit.Location", true, classLoader);
-            clazz.getMethod("add", Double.TYPE, Double.TYPE, Double.TYPE).invoke(object3, 0.5, 1.35, 0.5);
-            CreateCrateBridge.removeNearbyHolos(object4, object3);
-            Class<?> clazz2 = Class.forName("org.bukkit.entity.EntityType", true, classLoader);
-            Object object5 = clazz2.getField("ARMOR_STAND").get(null);
-            Object object6 = object4.getClass().getMethod("spawnEntity", clazz, clazz2).invoke(object4, object3, object5);
-            String string2 = switch (string) {
-                case "rare" -> "\u00a7b\u00a7l\u2727\u2727 RARE CRATE \u2727\u2727";
-                case "epic" -> "\u00a7d\u00a7l\u2726\u2726 EPIC CRATE \u2726\u2726";
-                case "end" -> "\u00a75\u00a7l\u2726\u00a7d\u2726\u00a76\u2726 \u00a75END CRATE \u00a76\u2726\u00a7d\u2726\u00a75\u2726";
-                default -> "\u00a76\u00a7l\u2726 COMMON CRATE \u2726";
-            };
-            CreateCrateBridge.invokeIfPresent(object6, "setCustomName", new Class[]{String.class}, string2);
-            CreateCrateBridge.invokeIfPresent(object6, "setCustomNameVisible", new Class[]{Boolean.TYPE}, true);
-            CreateCrateBridge.invokeIfPresent(object6, "setInvisible", new Class[]{Boolean.TYPE}, true);
-            CreateCrateBridge.invokeIfPresent(object6, "setMarker", new Class[]{Boolean.TYPE}, true);
-            CreateCrateBridge.invokeIfPresent(object6, "setGravity", new Class[]{Boolean.TYPE}, false);
-            CreateCrateBridge.invokeIfPresent(object6, "setInvulnerable", new Class[]{Boolean.TYPE}, true);
-            CreateCrateBridge.invokeIfPresent(object6, "setSilent", new Class[]{Boolean.TYPE}, true);
-            CreateCrateBridge.invokeIfPresent(object6, "setSmall", new Class[]{Boolean.TYPE}, true);
-            CreateCrateBridge.invokeIfPresent(object6, "addScoreboardTag", new Class[]{String.class}, HOLO_TAG);
-        }
-        catch (Throwable throwable) {
-            // empty catch block
-        }
+        // Labels worden als TEXT_DISPLAY beheerd door CrateDisplaySystem; geen armor stands meer.
+        try { CrateDisplaySystem.refreshSoon(); }
+        catch (Throwable ignored) { }
     }
 
     private static void removeNearbyHolos(Object object, Object object2) {

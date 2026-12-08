@@ -62,6 +62,7 @@ import onzesmp.plugin.extra.ReleaseFix162;
 import onzesmp.plugin.extra.ReleaseSystems160;
 import onzesmp.plugin.extra.SmpEnhancements;
 import onzesmp.plugin.extra.SpecialCrateLabels149;
+import onzesmp.plugin.extra.CrateDisplaySystem;
 import onzesmp.plugin.extra.SurvivalPlus148;
 import onzesmp.plugin.extra.SurvivalUpdate147;
 import onzesmp.plugin.extra.TagGuiGuard151;
@@ -278,6 +279,7 @@ extends JavaPlugin {
         SurvivalUpdate147.init((Object)this);
         SurvivalPlus148.init((Object)this);
         SpecialCrateLabels149.init((Object)this);
+        CrateDisplaySystem.init((Object)this);
         ChoiceCrateSystem148.init((Object)this);
         TagOverhaul149.init((Object)this);
         EasyTags150.init((Object)this);
