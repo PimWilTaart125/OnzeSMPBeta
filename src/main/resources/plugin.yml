@@ -600,6 +600,10 @@ commands:
     - cratemenu
     description: Open de OnzeSMP crate GUI en beheer reward crates.
     permission: onzesmp.player
+  voucher:
+    usage: /voucher <id> [speler] [aantal]
+    description: Geef een crate-voucher aan een speler (of aan jezelf).
+    permission: onzesmp.admin
   keyall:
     usage: /keyall <common|rare|epic|end|daily|weekly> [aantal]
     description: Geef alle online spelers een fancy OnzeSMP crate key.

@@ -67,9 +67,9 @@ public final class HomeManager {
             return -1;
         }
         if (n2 > 0) {
-            return Math.max(n, n2);
+            n = Math.max(n, n2);
         }
-        return n;
+        return n + onzesmp.feature.vouchers.VoucherSystem.homeBonus(player.getUniqueId());
     }
 
     public boolean setHome(Player player, String string) {

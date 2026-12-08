@@ -890,6 +890,10 @@ TabCompleter {
     }
 
     private ItemStack voucher(String string, String string2, String string3) {
+        ItemStack fromCatalog = onzesmp.feature.vouchers.VoucherSystem.create(string);
+        if (fromCatalog != null) {
+            return fromCatalog;
+        }
         ItemStack itemStack = this.item("PAPER", 1);
         ItemMeta itemMeta = itemStack.getItemMeta();
         if (itemMeta != null) {
