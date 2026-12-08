@@ -87,6 +87,7 @@ jobs:
           MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
           REMOTE_PLUGIN_PATH: ${{ env.REMOTE_PLUGIN_PATH }}
           JAR_NAME: ${{ env.JAR_NAME }}
+          JAR_PATH: ${{ github.workspace }}/build/libs/${{ env.JAR_NAME }}
           GITHUB_RUN_ID: ${{ github.run_id }}
           DO_RESTART: ${{ inputs.restart }}
         run: |

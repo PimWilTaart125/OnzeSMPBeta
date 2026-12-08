@@ -1,12 +1,13 @@
 import { createHash } from 'crypto';
 import { readFileSync } from 'fs';
+import { resolve } from 'path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
 const MCP_SERVER_URL = process.env.MCP_SERVER_URL || 'https://mcp.onzesmp.nl/mcp';
 const MCP_AUTH_TOKEN = process.env.MCP_AUTH_TOKEN;
 const JAR_NAME = process.env.JAR_NAME || 'OnzeSMP.jar';
-const JAR_PATH = process.env.JAR_PATH || `build/libs/${JAR_NAME}`;
+const JAR_PATH = process.env.JAR_PATH || resolve(`build/libs/${JAR_NAME}`);
 const REMOTE_JAR_PATH = process.env.REMOTE_PLUGIN_PATH || `plugins/${JAR_NAME}`;
 const BACKUP_DIR = process.env.BACKUP_DIR || 'plugins/OnzeSMPBeta/backups';
 const RUN_ID = process.env.GITHUB_RUN_ID || String(Date.now());
