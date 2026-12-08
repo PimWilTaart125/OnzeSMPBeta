@@ -66,7 +66,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
         GEMS("gems", "Gems", "◆", Material.AMETHYST_SHARD, "gems"),
         CLAIMS("claims", "Claims", "⌂", Material.GOLDEN_SHOVEL, "claims"),
         CHAT("chat", "Chat", "✉", Material.PAPER, "messages"),
-        STAFF("staff", "Staff", "♛", Material.NETHER_STAR, "perm:", "group:", "staff");
+        STAFF("staff", "Staff", "♛", Material.NETHER_STAR, "perm:", "group:", "rank:", "staff");
 
         private final String id;
         private final String label;
@@ -99,7 +99,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
         EPIC("&5"),
         LEGENDARY("&b"),
         MYTHIC("&c"),
-        UNIQUE("&c");
+        UNIQUE("&6");
 
         private final String color;
 
@@ -113,6 +113,17 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
     private static final Map<String, Category> CATEGORIES = new LinkedHashMap<>();
     private static final Map<String, List<TagEntry>> CATALOG = new LinkedHashMap<>();
     private static final Map<String, Tier> TIERS = new HashMap<>();
+    private static final Map<String, Integer> RANK_SENIORITY = Map.of(
+            "creator", 0,
+            "trial_helper", 1,
+            "helper", 2,
+            "mod", 3,
+            "hoofd_mod", 4,
+            "trial_admin", 5,
+            "admin", 6,
+            "hoofd_admin", 7,
+            "developer", 8,
+            "owner", 9);
     private static final Map<String, Object> TAG_OBJECTS = new HashMap<>();
     private static final Map<UUID, String> SELECTED = new ConcurrentHashMap<>();
     private static final TagSystem INSTANCE = new TagSystem();
@@ -210,7 +221,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
                     P + "§e" + category.icon + " " + category.label + " §7geselecteerd; nog geen tag unlocked.");
         } else {
             Theme196.send(
-                    player, P + "§a" + category.icon + " " + category.label + " §7» " + suffixFor(category, current));
+                    player, P + "§a" + category.icon + " " + category.label + " §7» " + displayFor(category, current));
         }
         return true;
     }
@@ -257,7 +268,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
             Theme196.send(
                     player,
                     P + "§a" + category.icon + " " + category.label + " §7» "
-                            + (current == null ? "nog geen tag unlocked." : suffixFor(category, current)));
+                            + (current == null ? "nog geen tag unlocked." : displayFor(category, current)));
             reopen(player);
             return;
         }
@@ -304,7 +315,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
             Category category = Category.values()[i];
             TagEntry current = highestUnlocked(category, player);
             List<String> lore = new ArrayList<>();
-            lore.add(current == null ? "§cNog geen tag unlocked" : "§a" + suffixFor(category, current));
+            lore.add(current == null ? "§cNog geen tag unlocked" : "§a" + displayFor(category, current));
             lore.add("");
             lore.add(category.id.equals(active) ? "§a✔ ACTIEF" : "§e➜ Klik om te selecteren");
             lore.add("§8ID: " + category.id);
@@ -331,7 +342,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
                             + " §f"
                             + category.id
                             + " §8- "
-                            + (current == null ? "§cgeen tag" : suffixFor(category, current)));
+                            + (current == null ? "§cgeen tag" : displayFor(category, current)));
         }
         Theme196.send(player, P + "§7Gebruik §f/tags <categorie>§7 of §f/tags gui§7.");
     }
@@ -344,7 +355,7 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
         List<TagEntry> tags = CATALOG.getOrDefault(category.id, List.of());
         TagEntry current = highestUnlocked(category, player);
         Theme196.send(player, "§8§m------------ " + category.icon + " §d§l" + category.label + " §8§m------------");
-        Theme196.send(player, P + "§7Actief: " + (current == null ? "§cgeen" : suffixFor(category, current)));
+        Theme196.send(player, P + "§7Actief: " + (current == null ? "§cgeen" : displayFor(category, current)));
         TagEntry next = null;
         for (TagEntry tag : tags) {
             if (!isUnlocked(tag.id, player)) {
@@ -432,21 +443,19 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
         }
     }
 
+    /** Alleen het gekleurde icoon: dit is de LuckPerms-suffix voor TAB én chat. */
     private static String suffixFor(Category category, TagEntry tag) {
-        Tier tier = TIERS.get(category.id + "." + tag.id());
-        if (tier == Tier.UNIQUE) {
-            return "&c" + category.icon + " " + rainbow("[" + tag.label() + "]");
-        }
-        return tier.color + category.icon + " [" + tag.label() + "]";
+        return tierForTag(category, tag).color + category.icon;
     }
 
-    private static String rainbow(String text) {
-        String[] colors = {"&c", "&6", "&e", "&a", "&b", "&d", "&5"};
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < text.length(); i++) {
-            builder.append(colors[i % colors.length]).append(text.charAt(i));
-        }
-        return builder.append("&r").toString();
+    /** Uitgebreide weergave voor GUI en command-uitvoer. */
+    private static String displayFor(Category category, TagEntry tag) {
+        return tierForTag(category, tag).color + category.icon + " [" + tag.label() + "]";
+    }
+
+    private static Tier tierForTag(Category category, TagEntry tag) {
+        Tier tier = TIERS.get(category.id + "." + tag.id());
+        return tier == null ? Tier.COMMON : tier;
     }
 
     private static TagEntry highestUnlocked(Category category, Player player) {
@@ -511,16 +520,37 @@ public final class TagSystem implements CommandExecutor, TabCompleter, Listener 
             TAG_OBJECTS.put(tagId, tag);
             CATALOG.computeIfAbsent(category.id, key -> new ArrayList<>())
                     .add(new TagEntry(
-                            tagId, (String) label.invoke(tag), ((Number) value.invoke(tag)).longValue(), (String)
-                                    requirement.invoke(tag)));
+                            tagId,
+                            cleanLabel((String) label.invoke(tag)),
+                            ((Number) value.invoke(tag)).longValue(),
+                            (String) requirement.invoke(tag)));
         }
         for (Map.Entry<String, List<TagEntry>> entry : CATALOG.entrySet()) {
-            entry.getValue().sort(Comparator.comparingLong(TagEntry::value).thenComparing(TagEntry::id));
+            if (entry.getKey().equals("staff")) {
+                entry.getValue()
+                        .sort(Comparator.comparingInt((TagEntry tag) -> RANK_SENIORITY.getOrDefault(tag.id(), 0))
+                                .thenComparing(TagEntry::id));
+            } else {
+                entry.getValue().sort(Comparator.comparingLong(TagEntry::value).thenComparing(TagEntry::id));
+            }
             List<TagEntry> tagsInCategory = entry.getValue();
             for (int i = 0; i < tagsInCategory.size(); i++) {
                 TIERS.put(entry.getKey() + "." + tagsInCategory.get(i).id(), tierFor(i, tagsInCategory.size()));
             }
         }
+    }
+
+    /** Verwijdert het icoon dat de oude BadgeTagsPatch al in labels zette. */
+    private static String cleanLabel(String label) {
+        String cleaned = label == null ? "" : label.trim();
+        int index = 0;
+        while (index < cleaned.length() && !Character.isLetterOrDigit(cleaned.charAt(index))) {
+            index++;
+        }
+        if (index > 0) {
+            cleaned = cleaned.substring(index).trim();
+        }
+        return cleaned.isEmpty() ? (label == null ? "" : label) : cleaned;
     }
 
     private static Method accessor(Class<?> tagClass, String name) throws Exception {

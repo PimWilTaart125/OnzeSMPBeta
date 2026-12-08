@@ -187,20 +187,28 @@ public final class LanguageManager {
         }
     }
 
+    /** Publieke chat zonder modus-label; opmaak komt volledig uit deze plugin. */
+    public void sendPublicChat(Player player, Player player2, String string2) {
+        this.sendChat(player, player2, "", string2);
+    }
+
     public void sendPlayerChat(Player player, Player player2, String string, String string2) {
+        this.sendChat(player, player2, string, string2);
+    }
+
+    private void sendChat(Player player, Player player2, String string, String string2) {
         if (player == null || player2 == null || string2 == null) {
             return;
         }
         Language language = this.getLanguage(player2);
         Language language2 = this.getLanguage(player);
         String string3 = this.modeLabel(string, language2);
-        String string4 = switch (string.toUpperCase(Locale.ROOT)) {
-            case "NEAR" -> "\u00a78[\u00a7e\u00a7l" + string3 + "\u00a78] \u00a78\u2022 \u00a7r";
-            case "STAFF" -> "\u00a78[\u00a7d\u00a7l" + string3 + "\u00a78] \u00a78\u2022 \u00a7r";
-            default -> "\u00a78[\u00a7b\u00a7l" + string3 + "\u00a78] \u00a78\u2022 \u00a7r";
-        };
-        String object = string4 + LuckPermsPrefix156.applySuffix(
-                LuckPermsPrefix156.applyChat(SurvivalPlus148.decorateName(player2.getName(), player2), player2), player2);
+        String string4 = string.equalsIgnoreCase("STAFF")
+                ? "\u00a78[\u00a7d\u00a7l" + string3 + "\u00a78] \u00a78\u2022 \u00a7r"
+                : "";
+        String name = LuckPermsPrefix156.applySuffix(
+                SurvivalPlus148.decorateName(player2.getName(), player2), player2);
+        String object = string4 + LuckPermsPrefix156.applyChat(name, player2);
         if (!this.plugin.getConfig().getBoolean("language.translation.player-chat", true) || language == language2) {
             this.raw(player, (String)object + string2);
             return;

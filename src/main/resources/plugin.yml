@@ -232,20 +232,6 @@ commands:
     - warpmenu
     - warpsgui
     - serverwarps
-  global:
-    usage: /global
-    aliases:
-    - g
-    - gc
-    description: Zet je chatmodus op globaal.
-    permission: onzesmp.player
-  near:
-    usage: /near
-    aliases:
-    - local
-    - lc
-    description: Zet je chatmodus op lokaal.
-    permission: onzesmp.player
   staffchat:
     usage: /staffchat
     aliases:

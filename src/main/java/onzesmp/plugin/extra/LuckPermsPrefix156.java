@@ -44,7 +44,8 @@ public final class LuckPermsPrefix156 {
         return string2 + " \u00a78\u00bb " + string3;
     }
 
-    /** Voegt de LuckPerms-suffix (tags) achter de naam toe in de chat. */
+
+    /** Zet de LuckPerms-suffix direct achter de naam (vóór de » van de chatformatter). */
     public static String applySuffix(String string, Object object) {
         if (string == null || object == null) {
             return string;

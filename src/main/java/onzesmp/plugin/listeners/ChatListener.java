@@ -41,7 +41,6 @@ implements Listener {
 
     @EventHandler(priority=EventPriority.HIGH, ignoreCancelled=true)
     public void onChat(AsyncPlayerChatEvent asyncPlayerChatEvent) {
-        String string;
         if (ReleaseExpansion163.interceptChat(asyncPlayerChatEvent)) {
             return;
         }
@@ -57,35 +56,19 @@ implements Listener {
         }
         HashSet<Player> hashSet = new HashSet<Player>(asyncPlayerChatEvent.getRecipients());
         hashSet.removeIf(player -> this.jail.isJailed(player.getUniqueId()));
-        ChatManager.Mode mode = this.chat.getMode(player3);
-        switch (mode) {
-            case GLOBAL: {
-                string = "GLOBAL";
-                break;
-            }
-            case NEAR: {
-                string = "NEAR";
-                double d = this.chat.nearRadius() * this.chat.nearRadius();
-                hashSet.removeIf(player2 -> !player2.getWorld().equals((Object)player3.getWorld()) || player2.getLocation().distanceSquared(player3.getLocation()) > d);
-                break;
-            }
-            case STAFF: {
-                string = "STAFF";
-                hashSet.removeIf(player -> !this.chat.canUseStaffChat((Player)player));
-                break;
-            }
-            default: {
-                string = "GLOBAL";
-            }
+        boolean staff = this.chat.getMode(player3) == ChatManager.Mode.STAFF;
+        if (staff) {
+            hashSet.removeIf(player -> !this.chat.canUseStaffChat((Player)player));
         }
-        if (mode == ChatManager.Mode.GLOBAL) {
-            asyncPlayerChatEvent.getRecipients().clear();
-            asyncPlayerChatEvent.setCancelled(false);
-        } else {
-            asyncPlayerChatEvent.setCancelled(true);
-        }
+        // Alle chatopmaak komt uit OnzeSMP; LPC doet niets meer met chat.
+        asyncPlayerChatEvent.getRecipients().clear();
+        asyncPlayerChatEvent.setCancelled(false);
         for (Player player4 : hashSet) {
-            this.languages.sendPlayerChat(player4, player3, string, asyncPlayerChatEvent.getMessage());
+            if (staff) {
+                this.languages.sendPlayerChat(player4, player3, "STAFF", asyncPlayerChatEvent.getMessage());
+            } else {
+                this.languages.sendPublicChat(player4, player3, asyncPlayerChatEvent.getMessage());
+            }
         }
     }
 }

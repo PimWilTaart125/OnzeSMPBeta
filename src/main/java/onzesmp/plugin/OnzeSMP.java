@@ -194,8 +194,6 @@ extends JavaPlugin {
         this.register("warp", warpCommands, warpCommands);
         this.register("warps", warpCommands, null);
         ChatCommands chatCommands = new ChatCommands(chatManager);
-        this.register("global", chatCommands, null);
-        this.register("near", chatCommands, null);
         this.register("staffchat", chatCommands, null);
         this.register("ann", new AnnCommand(this), null);
         this.register("playtime", new PlaytimeCommand(this.playerDataManager), null);
