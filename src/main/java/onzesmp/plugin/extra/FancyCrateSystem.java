@@ -308,19 +308,51 @@ public final class FancyCrateSystem {
                 Object object6 = FancyCrateSystem.crateType(string);
                 Method countMethod = FancyCrateSystem.findMethod(object5.getClass(), "countKeys", 2);
                 Method removeMethod = FancyCrateSystem.findMethod(object5.getClass(), "removeKeys", 3);
-                Method openMethod = FancyCrateSystem.findMethod(object5.getClass(), "openCrate", 2);
-                if (countMethod != null && removeMethod != null && openMethod != null) {
+                Method rollMethod = FancyCrateSystem.findMethod(object5.getClass(), "roll", 2);
+                if (countMethod != null && removeMethod != null && rollMethod != null) {
                     countMethod.setAccessible(true);
                     removeMethod.setAccessible(true);
-                    openMethod.setAccessible(true);
+                    rollMethod.setAccessible(true);
                     int keyCount = ((Number) countMethod.invoke(object5, object4, object6)).intValue();
                     if (keyCount > 1) {
-                        int removed = ((Number) removeMethod.invoke(object5, object4, object6, keyCount)).intValue();
-                        for (int i = 0; i < removed; i++) {
-                            openMethod.invoke(object5, object6, object4);
+                        // Check of er genoeg vrije slots zijn (inclusief slots die door key-consumptie vrijkomen)
+                        int freeSlots = FancyCrateSystem.countFreeSlots(object4, object5, object6, keyCount);
+                        if (freeSlots < keyCount) {
+                            FancyCrateSystem.send(object4, "\u00a7bOnzeSMP \u00a78\u00bb \u00a7cJe inventory heeft niet genoeg ruimte voor " + keyCount + " keys \u00a77(" + freeSlots + " vrije slots). Maak eerst ruimte.");
+                            FancyCrateSystem.play(object4, "entity.villager.no", 0.7f, 1.0f);
+                            return;
                         }
-                        FancyCrateSystem.send(object4, "\u00a7bOnzeSMP \u00a78\u00bb \u00a7f\u2728 \u00a7a" + removed + "x " + FancyCrateSystem.tierName(string) + " \u00a7fgeopend in één keer!");
+                        // Consumeer alle keys, rol alle rewards, en stuur één samenvatting
+                        int removed = ((Number) removeMethod.invoke(object5, object4, object6, keyCount)).intValue();
+                        java.util.List<String> won = new ArrayList<String>();
+                        int specials = 0;
+                        for (int i = 0; i < removed; i++) {
+                            Object reward = rollMethod.invoke(object5, object6, object4);
+                            if (reward == null) {
+                                continue;
+                            }
+                            FancyCrateSystem.rewardGrant(reward);
+                            String title = FancyCrateSystem.rewardTitle(reward);
+                            won.add(title);
+                            // Tel special rewards voor een groeps-broadcast
+                            try {
+                                Field specialField = reward.getClass().getDeclaredField("special");
+                                specialField.setAccessible(true);
+                                if (Boolean.TRUE.equals(specialField.get(reward))) specials++;
+                            } catch (Throwable ignored) {}
+                        }
+                        // Eén samenvattend bericht
+                        StringBuilder msg = new StringBuilder("\u00a7bOnzeSMP \u00a78\u00bb \u00a7f\u2728 \u00a7a" + removed + "x " + FancyCrateSystem.tierName(string) + " \u00a7fgeopend: ");
+                        for (int i = 0; i < won.size(); i++) {
+                            if (i > 0) msg.append("\u00a78, ");
+                            msg.append("\u00a77").append(won.get(i));
+                        }
+                        FancyCrateSystem.send(object4, msg.toString());
+                        FancyCrateSystem.sendTitle(object4, "\u00a7a\u00a7l" + removed + "x GEWONNEN!", "\u00a7f" + FancyCrateSystem.tierName(string), 5, 40, 10);
                         FancyCrateSystem.play(object4, "entity.player.levelup", 0.8f, 1.2f);
+                        if (specials > 0 && FancyCrateSystem.strip(FancyCrateSystem.tierName(string)).toLowerCase().contains("end")) {
+                            FancyCrateSystem.broadcast("\u00a7d\u00a7lOnzeSMP \u00a78\u00bb \u00a7f" + FancyCrateSystem.nameOf(object4) + " \u00a7fheeft " + specials + "x speciale reward uit een \u00a75\u00a7lEnd Crate \u00a7fgewonnen!");
+                        }
                         return;
                     }
                 }
@@ -650,6 +682,40 @@ public final class FancyCrateSystem {
         }
         catch (Throwable throwable) {
             return 0;
+        }
+    }
+
+    // Telt vrije inventory-slots, inclusief slots die vrijkomen als de keys worden geconsumeerd.
+    private static int countFreeSlots(Object player, Object manager, Object crateType, int keysToRemove) {
+        try {
+            Object inventory = player.getClass().getMethod("getInventory").invoke(player);
+            Object[] contents = (Object[])inventory.getClass().getMethod("getStorageContents").invoke(inventory);
+            Method isKey = FancyCrateSystem.findMethod(manager.getClass(), "isKey", 2);
+            if (isKey != null) isKey.setAccessible(true);
+            int free = 0;
+            int remaining = keysToRemove;
+            for (Object stack : contents) {
+                if (stack == null) {
+                    free++;
+                    continue;
+                }
+                String material = String.valueOf(stack.getClass().getMethod("getType").invoke(stack));
+                if ("AIR".equals(material)) {
+                    free++;
+                    continue;
+                }
+                if (remaining > 0 && isKey != null && Boolean.TRUE.equals(isKey.invoke(manager, stack, crateType))) {
+                    int amount = ((Number)stack.getClass().getMethod("getAmount").invoke(stack)).intValue();
+                    if (amount <= remaining) {
+                        remaining -= amount;
+                        free++;
+                    }
+                }
+            }
+            return free;
+        } catch (Throwable throwable) {
+            // Bij twijfel: geen blokkade, items droppen anders gewoon op de grond.
+            return Integer.MAX_VALUE;
         }
     }
 
