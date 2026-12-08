@@ -1,15 +1,11 @@
 package onzesmp.feature.bounty;
 
-import onzesmp.feature.sellconfirm.SellGuard230;
-
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
 import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -17,11 +13,12 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Level;
+import onzesmp.feature.sellconfirm.SellGuard230;
 
 public final class FeaturePatch230 {
     private static volatile boolean initialized;
 
-    private FeaturePatch230() { }
+    private FeaturePatch230() {}
 
     public static synchronized void install(Object plugin) {
         if (initialized) return;
@@ -39,8 +36,12 @@ public final class FeaturePatch230 {
         }
         try {
             Object logger = call(plugin, "getLogger");
-            call(logger, "info", "Patch 230 geladen: resourcepack-Hamster/Binky-tags in chat, staff tag give, bounty, sell-confirmatie en NPC-deduplicatie.");
-        } catch (Throwable ignored) { }
+            call(
+                    logger,
+                    "info",
+                    "Patch 230 geladen: resourcepack-Hamster/Binky-tags in chat, staff tag give, bounty, sell-confirmatie en NPC-deduplicatie.");
+        } catch (Throwable ignored) {
+        }
     }
 
     private static void installTags(Object plugin) {
@@ -59,10 +60,11 @@ public final class FeaturePatch230 {
         field.setAccessible(true);
         Map<String, Object> tags = (Map<String, Object>) field.get(null);
         Class<?> tagClass = Class.forName("onzesmp.plugin.extra.SurvivalPlus148$Tag");
-        Constructor<?> ctor = tagClass.getDeclaredConstructor(String.class, String.class, String.class,
-                String.class, String.class, long.class);
+        Constructor<?> ctor = tagClass.getDeclaredConstructor(
+                String.class, String.class, String.class, String.class, String.class, long.class);
         ctor.setAccessible(true);
-        tags.putIfAbsent("hamster", ctor.newInstance("hamster", "Hamster", "\u00a7d", "Door staff gegeven", "staff", 0L));
+        tags.putIfAbsent(
+                "hamster", ctor.newInstance("hamster", "Hamster", "\u00a7d", "Door staff gegeven", "staff", 0L));
         tags.putIfAbsent("binky", ctor.newInstance("binky", "Binky", "\u00a79", "Door staff gegeven", "staff", 0L));
     }
 
@@ -80,7 +82,7 @@ public final class FeaturePatch230 {
             }
             return oldExecutor == null ? Boolean.TRUE : call(oldExecutor, "onCommand", args);
         };
-        Object executor = Proxy.newProxyInstance(executorType.getClassLoader(), new Class<?>[]{executorType}, handler);
+        Object executor = Proxy.newProxyInstance(executorType.getClassLoader(), new Class<?>[] {executorType}, handler);
         call(command, "setExecutor", executor);
     }
 
@@ -111,11 +113,16 @@ public final class FeaturePatch230 {
             invokeStatic("onzesmp.plugin.extra.SurvivalPlus148", "saveAsync");
             String name = String.valueOf(call(offline, "getName"));
             if (name.equals("null") || name.isBlank()) name = args[1];
-            message(sender, "\u00a7aTag " + (tagId.equals("hamster") ? "\u00a7dHamster" : "\u00a79Binky")
-                    + " \u00a7ais gegeven aan " + name + ".");
+            message(
+                    sender,
+                    "\u00a7aTag " + (tagId.equals("hamster") ? "\u00a7dHamster" : "\u00a79Binky")
+                            + " \u00a7ais gegeven aan " + name + ".");
             Object online = staticCall("org.bukkit.Bukkit", "getPlayer", uuid);
-            if (online != null) message(online, "\u00a7aStaff heeft je de tag "
-                    + (tagId.equals("hamster") ? "\u00a7dHamster" : "\u00a79Binky") + " \u00a7agegeven.");
+            if (online != null)
+                message(
+                        online,
+                        "\u00a7aStaff heeft je de tag " + (tagId.equals("hamster") ? "\u00a7dHamster" : "\u00a79Binky")
+                                + " \u00a7agegeven.");
         } catch (Throwable error) {
             log(plugin, "Uitdelen van een tag is mislukt", error);
             message(sender, "\u00a7cDe tag kon niet worden uitgedeeld. Bekijk de serverlog.");
@@ -208,14 +215,18 @@ public final class FeaturePatch230 {
             }
             return keep;
         } catch (Throwable error) {
-            log(readFieldQuietly(manager, "plugin"), "NPC-deduplicatie is mislukt; originele zoekmethode wordt gebruikt", error);
+            log(
+                    readFieldQuietly(manager, "plugin"),
+                    "NPC-deduplicatie is mislukt; originele zoekmethode wordt gebruikt",
+                    error);
             return invokeOriginalNpcSearch(manager, record);
         }
     }
 
     private static void addNpcMatch(List<Object> matches, Object entity, String scoreboardTag) throws Exception {
         Object entityTags = call(entity, "getScoreboardTags");
-        if (entityTags instanceof Set<?> && ((Set<?>) entityTags).contains(scoreboardTag) && !matches.contains(entity)) matches.add(entity);
+        if (entityTags instanceof Set<?> && ((Set<?>) entityTags).contains(scoreboardTag) && !matches.contains(entity))
+            matches.add(entity);
     }
 
     private static Object invokeOriginalNpcSearch(Object manager, Object record) {
@@ -225,16 +236,25 @@ public final class FeaturePatch230 {
                 method.setAccessible(true);
                 return method.invoke(manager, record);
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
         return null;
     }
 
     private static Object readFieldQuietly(Object object, String name) {
-        try { return readField(object, name); } catch (Throwable ignored) { return null; }
+        try {
+            return readField(object, name);
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private static void message(Object recipient, String text) {
-        if (recipient != null) try { call(recipient, "sendMessage", text); } catch (Throwable ignored) { }
+        if (recipient != null)
+            try {
+                call(recipient, "sendMessage", text);
+            } catch (Throwable ignored) {
+            }
     }
 
     private static void log(Object plugin, String message, Throwable error) {
@@ -242,7 +262,8 @@ public final class FeaturePatch230 {
         try {
             Object logger = call(plugin, "getLogger");
             call(logger, "log", Level.WARNING, message + ": " + root(error));
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static String root(Throwable error) {
@@ -263,7 +284,8 @@ public final class FeaturePatch230 {
                 Field field = type.getDeclaredField(name);
                 field.setAccessible(true);
                 return field.get(object);
-            } catch (NoSuchFieldException ignored) { }
+            } catch (NoSuchFieldException ignored) {
+            }
         }
         throw new NoSuchFieldException(name);
     }
@@ -297,7 +319,8 @@ public final class FeaturePatch230 {
             }
         }
         for (Method method : type.getMethods()) {
-            if (method.getName().equals(name) && method.getParameterCount() == args.length
+            if (method.getName().equals(name)
+                    && method.getParameterCount() == args.length
                     && compatible(method.getParameterTypes(), args)) return method.invoke(target, args);
         }
         throw new NoSuchMethodException(type.getName() + "." + name);

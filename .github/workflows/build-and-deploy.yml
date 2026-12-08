@@ -1,11 +1,14 @@
-name: Build and Deploy OnzeSMPBeta
+name: Build, test en deploy OnzeSMPBeta
 
 on:
   push:
     branches: [main, master]
-    paths:
-      - '**'
   workflow_dispatch:
+    inputs:
+      restart:
+        description: 'Server herstarten na de deploy (30s later)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -13,16 +16,12 @@ permissions:
 env:
   MCP_SERVER_URL: https://mcp.onzesmp.nl/mcp
   JAR_NAME: OnzeSMP.jar
-  DEPLOY_JAR_NAME: OnzeSMP.jar
   REMOTE_PLUGIN_PATH: plugins/OnzeSMP.jar
 
 jobs:
   build:
-    name: Build JAR
+    name: Build & test JAR
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -37,8 +36,8 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build with Gradle
-        run: gradle shadowJar --no-daemon
+      - name: Build and test with Gradle
+        run: ./gradlew build --no-daemon
 
       - name: Verify JAR exists
         run: ls -la build/libs/${{ env.JAR_NAME }}
@@ -51,12 +50,11 @@ jobs:
           retention-days: 1
 
   deploy:
-    name: Deploy to Live Server
+    name: Deploy naar live server
+    # Alleen expliciet via "Run workflow" — nooit automatisch bij een push.
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: .
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -83,17 +81,22 @@ jobs:
           npm install --no-audit --no-fund
           cp ../.github/deploy.mjs .
 
-      - name: Deploy via MCP (upload JAR only)
+      - name: Backup + upload + restart via MCP
         env:
+          MCP_SERVER_URL: ${{ env.MCP_SERVER_URL }}
           MCP_AUTH_TOKEN: ${{ secrets.MCP_AUTH_TOKEN }}
           REMOTE_PLUGIN_PATH: ${{ env.REMOTE_PLUGIN_PATH }}
           JAR_NAME: ${{ env.JAR_NAME }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
+          DO_RESTART: ${{ inputs.restart }}
         run: |
           cd .deploy
           node deploy.mjs
 
   release:
-    name: Create GitHub Release
+    name: Maak GitHub Release
+    # Automatisch na een geslaagde deploy (dus alleen bij workflow_dispatch).
+    if: github.event_name == 'workflow_dispatch'
     needs: deploy
     runs-on: ubuntu-latest
     steps:
@@ -113,7 +116,7 @@ jobs:
           name: OnzeSMPBeta v${{ github.run_number }}
           body: |
             Automated build #${{ github.run_number }}
-            
+
             Commit: ${{ github.sha }}
             Build: https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
           files: build/libs/${{ env.JAR_NAME }}

@@ -59,6 +59,22 @@ Backup → stop server → replace the OnzeSMPBeta jar → start server. Keep th
 `plugins/OnzeSMPBeta/` data folder intact. Never `/reload`, and never load two OnzeSMP
 versions at once. Local edits are not live until a server action confirms it.
 
+## GitHub Actions
+
+`.github/workflows/build-and-deploy.yml`:
+
+- **Push naar `main`/`master`:** alleen `./gradlew build` (incl. tests en spotless-controle).
+  Er wordt niets naar de server gestuurd en er wordt geen release gemaakt.
+- **"Run workflow" (workflow_dispatch):** zelfde build, daarna pas de deploy-job:
+  backup van de huidige jar naar `plugins/OnzeSMPBeta/backups/`, upload van
+  `build/libs/OnzeSMP.jar` naar `plugins/OnzeSMP.jar`, byte-voor-byte verificatie en een
+  eenmalige `restart` via `schedule_task` (30 seconden later). Daarna volgt automatisch een
+  GitHub Release met tag `v<run_number>`.
+
+Voor de deploy is het repository-secret `MCP_AUTH_TOKEN` nodig. De token gaat via de
+`Authorization`-header, nooit via de URL. `DO_RESTART=false` (workflow-input of env) slaat
+de herstart over.
+
 ## History / archive
 
 The old manual-patching workspace (baseline and intermediate jars, `decompiled/`,

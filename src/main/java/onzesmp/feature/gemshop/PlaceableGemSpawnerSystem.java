@@ -14,14 +14,14 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.text.DecimalFormat;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -32,9 +32,9 @@ import java.util.Properties;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import java.util.function.Consumer;
 
 /** Placeable GemShop spawners backed by the existing independent Gem/drop prices. */
 public final class PlaceableGemSpawnerSystem {
@@ -50,16 +50,18 @@ public final class PlaceableGemSpawnerSystem {
     private static final int MAX_SPAWNER_STACK = 1000;
     /** Crate keys sold in /gemshop: type, Gem price, colour, crate display name. */
     private static final String[][] CRATE_KEY_OFFERS = {
-            {"common", "75", "§7", "✦ Common Crate ✦"},
-            {"rare", "150", "§9§l", "✧ Rare Crate ✧"},
-            {"epic", "250", "§d§l", "✦✦ Epic Crate ✦✦"},
-            {"end", "750", "§5§l", "✦✦✦ END CRATE ✦✦✦"}
+        {"common", "75", "§7", "✦ Common Crate ✦"},
+        {"rare", "150", "§9§l", "✧ Rare Crate ✧"},
+        {"epic", "250", "§d§l", "✦✦ Epic Crate ✦✦"},
+        {"end", "750", "§5§l", "✦✦✦ END CRATE ✦✦✦"}
     };
+
     private static final int[] CRATE_KEY_SLOTS = {37, 39, 41, 43};
     private static final int MAX_ALWAYS_LOADED_REDSTONE_CHUNKS = 100;
     private static final int MAX_ALWAYS_LOADED_SPAWNER_CHUNKS = 100;
     /** Placeable chunk loader sold in /gemshop. */
     private static final String CHUNK_OWNER_PREFIX = "owner.";
+
     private static final String CHUNK_BLOCK_PREFIX = "block.";
     private static final int MAX_CHUNKLOADERS_PER_PLAYER = 8;
     private static final long CHUNKLOADER_PRICE = 1000L;
@@ -162,15 +164,16 @@ public final class PlaceableGemSpawnerSystem {
     /** Prevent custom GemShop spawners from being consumed by the ordinary /sell GUI. */
     public static boolean isSpawnerItem(Object item) {
         PlaceableGemSpawnerSystem system = active;
-        return system != null && (system.itemType(item) != null || system.isAutoSellChestItem(item) || system.isSellHopperItem(item));
+        return system != null
+                && (system.itemType(item) != null || system.isAutoSellChestItem(item) || system.isSellHopperItem(item));
     }
 
     private void registerCommand(String name) {
         Object command = call(plugin, "getCommand", name);
         if (command == null) throw new IllegalStateException("Command ontbreekt in plugin.yml: " + name);
         Class<?> executorType = type("org.bukkit.command.CommandExecutor");
-        Object executor = Proxy.newProxyInstance(executorType.getClassLoader(), new Class<?>[]{executorType},
-                (proxy, method, args) -> {
+        Object executor = Proxy.newProxyInstance(
+                executorType.getClassLoader(), new Class<?>[] {executorType}, (proxy, method, args) -> {
                     if (method.getName().equals("onCommand") && args != null && args.length == 4) {
                         Object[] rawArgs = (Object[]) args[3];
                         String[] commandArgs = new String[rawArgs.length];
@@ -221,13 +224,19 @@ public final class PlaceableGemSpawnerSystem {
                 try {
                     amount = Integer.parseInt(args[2]);
                     if (amount < 1 || amount > MAX_STACK) throw new NumberFormatException();
+                } catch (NumberFormatException error) {
+                    send(sender, "§cAantal moet een getal tussen 1 en 64 zijn.");
+                    return true;
                 }
-                catch (NumberFormatException error) { send(sender, "§cAantal moet een getal tussen 1 en 64 zijn."); return true; }
             }
-            Object chestItem = autoSellChestItem(amount, "§6§lAuto Sell Chest", List.of(
-                    "§7Staff-uitgifte", "§7Verkoopt automatisch items uit deze chest.",
-                    "§7Trust: §f/autosellchest trust <speler> §8(meerdere)",
-                    "§7Teambank: §f/autosellchest team"));
+            Object chestItem = autoSellChestItem(
+                    amount,
+                    "§6§lAuto Sell Chest",
+                    List.of(
+                            "§7Staff-uitgifte",
+                            "§7Verkoopt automatisch items uit deze chest.",
+                            "§7Trust: §f/autosellchest trust <speler> §8(meerdere)",
+                            "§7Teambank: §f/autosellchest team"));
             Map<?, ?> leftovers = addItem(call(target, "getInventory"), chestItem);
             dropLeftovers(target, leftovers);
             send(sender, "§aJe gaf " + amount + " Auto Sell Chest(s) aan §f" + args[1] + "§a.");
@@ -239,8 +248,10 @@ public final class PlaceableGemSpawnerSystem {
             send(sender, "§cDit command kan alleen door een speler worden gebruikt.");
             return true;
         }
-        String trustUsage = sellHopperTrustCommand ? "/autosellhoppers trust <speler>" : "/autosellchest trust <speler>";
-        String untrustUsage = sellHopperTrustCommand ? "/autosellhoppers untrust [speler]" : "/autosellchest untrust [speler]";
+        String trustUsage =
+                sellHopperTrustCommand ? "/autosellhoppers trust <speler>" : "/autosellchest trust <speler>";
+        String untrustUsage =
+                sellHopperTrustCommand ? "/autosellhoppers untrust [speler]" : "/autosellchest untrust [speler]";
         String teamUsage = sellHopperTrustCommand ? "/autosellhoppers team" : "/autosellchest team";
         String targetLabel = sellHopperTrustCommand ? "Sell Hopper" : "Auto Sell Chest";
         String action = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
@@ -260,13 +271,14 @@ public final class PlaceableGemSpawnerSystem {
             return true;
         }
         String targetKey = sellHopperTrustCommand
-                ? sellHopperKey(call(block, "getLocation")) : autoChestKey(call(block, "getLocation"));
+                ? sellHopperKey(call(block, "getLocation"))
+                : autoChestKey(call(block, "getLocation"));
         if (!sellChestData.containsKey(targetKey + ".owner")) {
             send(sender, "§cDit is geen geregistreerde " + targetLabel + ".");
             return true;
         }
-        boolean canManage = sellHopperTrustCommand
-                ? canManageSellHopper(sender, targetKey) : canManageAutoChest(sender, targetKey);
+        boolean canManage =
+                sellHopperTrustCommand ? canManageSellHopper(sender, targetKey) : canManageAutoChest(sender, targetKey);
         if (!canManage) {
             send(sender, "§cAlleen de eigenaar of staff kan de trust instellen.");
             return true;
@@ -305,7 +317,11 @@ public final class PlaceableGemSpawnerSystem {
                 return true;
             }
             if (remaining.isEmpty()) send(sender, "§aTrust verwijderd. De volledige verkoopopbrengst gaat naar jou.");
-            else if (removedName != null) send(sender, "§a§f" + removedName + " §ais niet langer trusted. Nog §f" + remaining.size() + "§a trusted speler(s).");
+            else if (removedName != null)
+                send(
+                        sender,
+                        "§a§f" + removedName + " §ais niet langer trusted. Nog §f" + remaining.size()
+                                + "§a trusted speler(s).");
             else send(sender, "§aTrust verwijderd. Nog §f" + remaining.size() + "§a trusted speler(s).");
             return true;
         }
@@ -339,13 +355,16 @@ public final class PlaceableGemSpawnerSystem {
             send(sender, "§cTrust kon niet worden opgeslagen.");
         } else {
             String name = call(offline, "getName") == null ? args[1] : String.valueOf(call(offline, "getName"));
-            send(sender, "§a§f" + name + " §ais trusted. De opbrengst wordt gelijk verdeeld over de eigenaar en alle §f"
-                    + trusted.size() + "§a trusted speler(s).");
+            send(
+                    sender,
+                    "§a§f" + name + " §ais trusted. De opbrengst wordt gelijk verdeeld over de eigenaar en alle §f"
+                            + trusted.size() + "§a trusted speler(s).");
         }
         return true;
     }
 
-    private boolean handleAutoSellTeamCommand(boolean sellHopper, Object sender, String[] args, String targetLabel, String teamUsage) {
+    private boolean handleAutoSellTeamCommand(
+            boolean sellHopper, Object sender, String[] args, String targetLabel, String teamUsage) {
         boolean disable = "noteam".equalsIgnoreCase(args[0])
                 || (args.length >= 2 && ("off".equalsIgnoreCase(args[1]) || "uit".equalsIgnoreCase(args[1])));
         if ((!disable && args.length > 1) || (disable && args.length > 2)) {
@@ -358,8 +377,8 @@ public final class PlaceableGemSpawnerSystem {
             send(sender, "§cKijk binnen 5 blokken naar een " + targetLabel + ".");
             return true;
         }
-        String targetKey = sellHopper
-                ? sellHopperKey(call(block, "getLocation")) : autoChestKey(call(block, "getLocation"));
+        String targetKey =
+                sellHopper ? sellHopperKey(call(block, "getLocation")) : autoChestKey(call(block, "getLocation"));
         String ownerId = sellChestData.getProperty(targetKey + ".owner");
         if (ownerId == null) {
             send(sender, "§cDit is geen geregistreerde " + targetLabel + ".");
@@ -398,8 +417,10 @@ public final class PlaceableGemSpawnerSystem {
             sellChestDirty = true;
             send(sender, "§cTeambank-modus kon niet worden opgeslagen.");
         } else {
-            send(sender, "§aTeambank-modus aan: alle opbrengst van deze " + targetLabel + " gaat naar de bank van team §f"
-                    + teamDisplayName(teamId) + "§a.");
+            send(
+                    sender,
+                    "§aTeambank-modus aan: alle opbrengst van deze " + targetLabel + " gaat naar de bank van team §f"
+                            + teamDisplayName(teamId) + "§a.");
             send(sender, "§7Uitzetten: §f" + teamUsage + " off§7.");
         }
         return true;
@@ -429,11 +450,17 @@ public final class PlaceableGemSpawnerSystem {
                 return true;
             }
         }
-        Map<?, ?> leftovers = addItem(call(target, "getInventory"), sellHopperItem(amount, "§b§lSell Hopper", List.of(
-                "§7Staff-uitgifte", "§7Verkoopt items automatisch voor de Shop-prijs.",
-                "§7Opbrengst gaat naar de plaatser, ook offline.",
-                "§7Trust: §f/autosellhoppers trust <speler> §8(meerdere)",
-                "§7Teambank: §f/autosellhoppers team")));
+        Map<?, ?> leftovers = addItem(
+                call(target, "getInventory"),
+                sellHopperItem(
+                        amount,
+                        "§b§lSell Hopper",
+                        List.of(
+                                "§7Staff-uitgifte",
+                                "§7Verkoopt items automatisch voor de Shop-prijs.",
+                                "§7Opbrengst gaat naar de plaatser, ook offline.",
+                                "§7Trust: §f/autosellhoppers trust <speler> §8(meerdere)",
+                                "§7Teambank: §f/autosellhoppers team")));
         dropLeftovers(target, leftovers);
         send(sender, "§aJe gaf " + amount + " Sell Hopper(s) aan §f" + args[1] + "§a.");
         send(target, "§aJe hebt " + amount + " Sell Hopper(s) ontvangen!");
@@ -456,8 +483,13 @@ public final class PlaceableGemSpawnerSystem {
         Object tool = redstoneSelectionTool();
         Map<?, ?> leftovers = addItem(call(sender, "getInventory"), tool);
         dropLeftovers(sender, leftovers);
-        send(sender, "§aJe hebt de Redstone Farm Selector. Linksklik op twee blokken als hoeken; alle chunks ertussen blijven geladen.");
-        send(sender, "§7Maximum: §f" + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + "§7 chunks totaal. Selecteer dezelfde twee hoeken opnieuw om ontbrekende chunks vast te zetten.");
+        send(
+                sender,
+                "§aJe hebt de Redstone Farm Selector. Linksklik op twee blokken als hoeken; alle chunks ertussen blijven geladen.");
+        send(
+                sender,
+                "§7Maximum: §f" + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS
+                        + "§7 chunks totaal. Selecteer dezelfde twee hoeken opnieuw om ontbrekende chunks vast te zetten.");
         return true;
     }
 
@@ -471,7 +503,8 @@ public final class PlaceableGemSpawnerSystem {
         String worldName = String.valueOf(call(world, "getName"));
         String playerId = uuid(player);
         RedstoneSelection first = redstoneSelections.get(playerId);
-        RedstoneSelection second = new RedstoneSelection(worldName,
+        RedstoneSelection second = new RedstoneSelection(
+                worldName,
                 ((Number) call(location, "getBlockX")).intValue(),
                 ((Number) call(location, "getBlockY")).intValue(),
                 ((Number) call(location, "getBlockZ")).intValue());
@@ -491,8 +524,10 @@ public final class PlaceableGemSpawnerSystem {
         for (String property : redstoneChunkData.stringPropertyNames())
             if (property.startsWith(REDSTONE_CHUNK_PREFIX)) registered++;
         if (areaSize > MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + (long) registered) {
-            send(player, "§cDit gebied bevat " + areaSize + " chunks. De serverlimiet is "
-                    + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " chunks totaal; kies een kleiner gebied.");
+            send(
+                    player,
+                    "§cDit gebied bevat " + areaSize + " chunks. De serverlimiet is "
+                            + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " chunks totaal; kies een kleiner gebied.");
             return;
         }
 
@@ -504,8 +539,10 @@ public final class PlaceableGemSpawnerSystem {
             }
         }
         if (registered + newIdentities.size() > MAX_ALWAYS_LOADED_REDSTONE_CHUNKS) {
-            send(player, "§cJe hebt " + registered + " chunks vastgezet en dit gebied voegt " + newIdentities.size()
-                    + " nieuwe chunks toe. Maximum: " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ".");
+            send(
+                    player,
+                    "§cJe hebt " + registered + " chunks vastgezet en dit gebied voegt " + newIdentities.size()
+                            + " nieuwe chunks toe. Maximum: " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ".");
             return;
         }
 
@@ -513,7 +550,9 @@ public final class PlaceableGemSpawnerSystem {
         for (String identity : newIdentities) {
             if (!acquireRedstoneChunkTicket(identity)) {
                 for (String ticket : acquired) releaseIdentityTicket(ticket);
-                send(player, "§cChunk " + identity.replace('|', ' ') + " kon niet worden geladen. Er is niets opgeslagen.");
+                send(
+                        player,
+                        "§cChunk " + identity.replace('|', ' ') + " kon niet worden geladen. Er is niets opgeslagen.");
                 return;
             }
             acquired.add(identity);
@@ -527,16 +566,20 @@ public final class PlaceableGemSpawnerSystem {
         }
         redstoneSelections.remove(playerId);
         int total = registered + newIdentities.size();
-        send(player, "§aRedstonegebied vastgezet: §f" + areaSize + "§a chunks actief; §f" + total + "/"
-                + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + "§a chunks zijn nu geregistreerd.");
+        send(
+                player,
+                "§aRedstonegebied vastgezet: §f" + areaSize + "§a chunks actief; §f" + total + "/"
+                        + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + "§a chunks zijn nu geregistreerd.");
         send(player, "§7De selectie is opgeslagen en wordt na een serverrestart opnieuw geladen.");
     }
 
     private void releaseIdentityTicket(String identity) {
         String[] parts = identity.split("\\|", -1);
         if (parts.length != 3) return;
-        try { releaseRedstoneChunkTicket(parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2])); }
-        catch (NumberFormatException ignored) { }
+        try {
+            releaseRedstoneChunkTicket(parts[0], Integer.parseInt(parts[1]), Integer.parseInt(parts[2]));
+        } catch (NumberFormatException ignored) {
+        }
     }
 
     private boolean handleAutoSellNotifyCommand(Object sender, String[] args) {
@@ -581,8 +624,10 @@ public final class PlaceableGemSpawnerSystem {
             send(sender, "§cAlleen staff kan chunks voor redstonefarms beheren.");
             return true;
         }
-        if (args.length != 1 || !("add".equalsIgnoreCase(args[0]) || "remove".equalsIgnoreCase(args[0])
-                || "list".equalsIgnoreCase(args[0]))) {
+        if (args.length != 1
+                || !("add".equalsIgnoreCase(args[0])
+                        || "remove".equalsIgnoreCase(args[0])
+                        || "list".equalsIgnoreCase(args[0]))) {
             send(sender, "§7Gebruik: §f/redstonechunk <add|remove|list>");
             return true;
         }
@@ -595,8 +640,10 @@ public final class PlaceableGemSpawnerSystem {
                 send(sender, "§7Er zijn geen redstonefarm-chunks vastgezet.");
                 return true;
             }
-            send(sender, "§6§lVastgezette redstonefarm-chunks §8(" + identities.size() + "/"
-                    + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ")");
+            send(
+                    sender,
+                    "§6§lVastgezette redstonefarm-chunks §8(" + identities.size() + "/"
+                            + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ")");
             for (String identity : identities) send(sender, "§e• §f" + identity.replace('|', ' '));
             return true;
         }
@@ -624,7 +671,9 @@ public final class PlaceableGemSpawnerSystem {
             for (String key : redstoneChunkData.stringPropertyNames())
                 if (key.startsWith(REDSTONE_CHUNK_PREFIX)) registered++;
             if (registered >= MAX_ALWAYS_LOADED_REDSTONE_CHUNKS) {
-                send(sender, "§cDe limiet van " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " vastgezette chunks is bereikt.");
+                send(
+                        sender,
+                        "§cDe limiet van " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " vastgezette chunks is bereikt.");
                 return true;
             }
             if (!acquireRedstoneChunkTicket(identity)) {
@@ -638,8 +687,10 @@ public final class PlaceableGemSpawnerSystem {
                 send(sender, "§cDe chunk kon niet worden opgeslagen.");
                 return true;
             }
-            send(sender, "§aDeze chunk blijft geladen na logout en serverrestart. §7(" + (registered + 1) + "/"
-                    + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ")");
+            send(
+                    sender,
+                    "§aDeze chunk blijft geladen na logout en serverrestart. §7(" + (registered + 1) + "/"
+                            + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ")");
             return true;
         }
 
@@ -687,12 +738,16 @@ public final class PlaceableGemSpawnerSystem {
             }
             try {
                 if (acquireRedstoneChunkTicket(identity)) loaded++;
-                else logger.warning("Redstonefarm-world niet beschikbaar; chunk blijft geregistreerd maar is nog niet geladen: " + identity);
+                else
+                    logger.warning(
+                            "Redstonefarm-world niet beschikbaar; chunk blijft geregistreerd maar is nog niet geladen: "
+                                    + identity);
             } catch (Throwable error) {
                 logger.log(Level.WARNING, "Redstonefarm-chunk kon niet worden geladen: " + identity, root(error));
             }
         }
-        if (loaded > 0) logger.info("Redstonefarm-chunks geladen: " + loaded + "/" + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ".");
+        if (loaded > 0)
+            logger.info("Redstonefarm-chunks geladen: " + loaded + "/" + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + ".");
     }
 
     private void loadSpawnerChunkTickets() {
@@ -704,7 +759,10 @@ public final class PlaceableGemSpawnerSystem {
             Object world = call(event, "getWorld");
             loadSpawnerChunkTicketsForWorld(String.valueOf(call(world, "getName")));
         } catch (Throwable error) {
-            logger.log(Level.WARNING, "Spawnerchunks konden niet worden geladen bij het laden van een wereld.", root(error));
+            logger.log(
+                    Level.WARNING,
+                    "Spawnerchunks konden niet worden geladen bij het laden van een wereld.",
+                    root(error));
         }
     }
 
@@ -733,10 +791,12 @@ public final class PlaceableGemSpawnerSystem {
                 logger.log(Level.WARNING, "Spawnerchunk kon niet worden vastgezet: " + spawnerKey, root(error));
             }
         }
-        if (loaded > 0) logger.info("Spawnerchunks geladen: " + spawnerChunkTickets.size()
-                + "/" + MAX_ALWAYS_LOADED_SPAWNER_CHUNKS + ".");
-        if (atLimit) logger.warning("De limiet van " + MAX_ALWAYS_LOADED_SPAWNER_CHUNKS
-                + " geladen spawnerchunks is bereikt; overige chunks laden zodra spelers ze bezoeken.");
+        if (loaded > 0)
+            logger.info("Spawnerchunks geladen: " + spawnerChunkTickets.size() + "/" + MAX_ALWAYS_LOADED_SPAWNER_CHUNKS
+                    + ".");
+        if (atLimit)
+            logger.warning("De limiet van " + MAX_ALWAYS_LOADED_SPAWNER_CHUNKS
+                    + " geladen spawnerchunks is bereikt; overige chunks laden zodra spelers ze bezoeken.");
     }
 
     private boolean acquireSpawnerChunkTicket(Object loc) {
@@ -761,17 +821,23 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private void releaseAllSpawnerChunkTickets() {
-        for (String ticketKey : new ArrayList<>(spawnerChunkTickets)) try {
-            String[] parts = ticketKey.split("\\|", -1);
-            if (parts.length != 3) continue;
-            if (!autoChestTicketChunks.contains(ticketKey) && !redstoneChunkTickets.contains(ticketKey)) {
-                Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
-                if (world != null) call(world, "removePluginChunkTicket",
-                        Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), plugin);
+        for (String ticketKey : new ArrayList<>(spawnerChunkTickets))
+            try {
+                String[] parts = ticketKey.split("\\|", -1);
+                if (parts.length != 3) continue;
+                if (!autoChestTicketChunks.contains(ticketKey) && !redstoneChunkTickets.contains(ticketKey)) {
+                    Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
+                    if (world != null)
+                        call(
+                                world,
+                                "removePluginChunkTicket",
+                                Integer.parseInt(parts[1]),
+                                Integer.parseInt(parts[2]),
+                                plugin);
+                }
+            } catch (Throwable error) {
+                logger.log(Level.FINE, "Spawnerchunk tickets opruimen", root(error));
             }
-        } catch (Throwable error) {
-            logger.log(Level.FINE, "Spawnerchunk tickets opruimen", root(error));
-        }
         spawnerChunkTickets.clear();
     }
 
@@ -786,7 +852,8 @@ public final class PlaceableGemSpawnerSystem {
             String ticketKey = chunkKey(world, chunkX, chunkZ);
             if (redstoneChunkTickets.contains(ticketKey)) return true;
             boolean added = (Boolean) call(world, "addPluginChunkTicket", chunkX, chunkZ, plugin);
-            if (!added && !autoChestTicketChunks.contains(ticketKey) && !spawnerChunkTickets.contains(ticketKey)) return false;
+            if (!added && !autoChestTicketChunks.contains(ticketKey) && !spawnerChunkTickets.contains(ticketKey))
+                return false;
             redstoneChunkTickets.add(ticketKey);
             return true;
         } catch (Throwable error) {
@@ -797,23 +864,35 @@ public final class PlaceableGemSpawnerSystem {
 
     private void releaseRedstoneChunkTicket(String worldName, int chunkX, int chunkZ) {
         String ticketKey = worldName + "|" + chunkX + "|" + chunkZ;
-        if (!redstoneChunkTickets.remove(ticketKey) || autoChestTicketChunks.contains(ticketKey)
+        if (!redstoneChunkTickets.remove(ticketKey)
+                || autoChestTicketChunks.contains(ticketKey)
                 || spawnerChunkTickets.contains(ticketKey)) return;
         try {
             Object world = call(type("org.bukkit.Bukkit"), "getWorld", worldName);
             if (world != null) call(world, "removePluginChunkTicket", chunkX, chunkZ, plugin);
-        } catch (Throwable error) { logger.log(Level.FINE, "Redstonefarm chunk ticket vrijgeven", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.FINE, "Redstonefarm chunk ticket vrijgeven", root(error));
+        }
     }
 
     private void releaseAllRedstoneChunkTickets() {
-        for (String ticketKey : new ArrayList<>(redstoneChunkTickets)) try {
-            String[] parts = ticketKey.split("\\|", -1);
-            if (parts.length != 3) continue;
-            if (!autoChestTicketChunks.contains(ticketKey) && !spawnerChunkTickets.contains(ticketKey)) {
-                Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
-                if (world != null) call(world, "removePluginChunkTicket", Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), plugin);
+        for (String ticketKey : new ArrayList<>(redstoneChunkTickets))
+            try {
+                String[] parts = ticketKey.split("\\|", -1);
+                if (parts.length != 3) continue;
+                if (!autoChestTicketChunks.contains(ticketKey) && !spawnerChunkTickets.contains(ticketKey)) {
+                    Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
+                    if (world != null)
+                        call(
+                                world,
+                                "removePluginChunkTicket",
+                                Integer.parseInt(parts[1]),
+                                Integer.parseInt(parts[2]),
+                                plugin);
+                }
+            } catch (Throwable error) {
+                logger.log(Level.FINE, "Redstonefarm chunk tickets opruimen", root(error));
             }
-        } catch (Throwable error) { logger.log(Level.FINE, "Redstonefarm chunk tickets opruimen", root(error)); }
         redstoneChunkTickets.clear();
     }
 
@@ -839,7 +918,8 @@ public final class PlaceableGemSpawnerSystem {
     private int countChunkLoaders(String owner) {
         int count = 0;
         for (String property : redstoneChunkData.stringPropertyNames())
-            if (property.startsWith(CHUNK_OWNER_PREFIX) && owner.equals(redstoneChunkData.getProperty(property))) count++;
+            if (property.startsWith(CHUNK_OWNER_PREFIX) && owner.equals(redstoneChunkData.getProperty(property)))
+                count++;
         return count;
     }
 
@@ -847,7 +927,9 @@ public final class PlaceableGemSpawnerSystem {
         if (redstoneChunkData.containsKey(CHUNKLOADER_MIGRATION_KEY)) return;
         int removed = 0;
         for (String property : new ArrayList<>(redstoneChunkData.stringPropertyNames())) {
-            if (property.startsWith(REDSTONE_CHUNK_PREFIX) || property.startsWith(CHUNK_OWNER_PREFIX) || property.startsWith(CHUNK_BLOCK_PREFIX)) {
+            if (property.startsWith(REDSTONE_CHUNK_PREFIX)
+                    || property.startsWith(CHUNK_OWNER_PREFIX)
+                    || property.startsWith(CHUNK_BLOCK_PREFIX)) {
                 redstoneChunkData.remove(property);
                 removed++;
             }
@@ -858,20 +940,24 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private String chunkLoaderLocation(Object location) {
-        return String.valueOf(call(call(location, "getWorld"), "getName")) + "|"
-                + call(location, "getBlockX") + "|" + call(location, "getBlockY") + "|" + call(location, "getBlockZ");
+        return String.valueOf(call(call(location, "getWorld"), "getName")) + "|" + call(location, "getBlockX") + "|"
+                + call(location, "getBlockY") + "|" + call(location, "getBlockZ");
     }
 
     private Object chunkLoaderItem(int amount) {
         Object item = itemStack("LODESTONE", Math.max(1, Math.min(MAX_STACK, amount)));
         Object meta = call(item, "getItemMeta");
         call(meta, "setDisplayName", "§b§lChunk Loader");
-        call(meta, "setLore", List.of(
-                "§7Houdt de chunk waarin je hem plaatst altijd geladen.",
-                "§7Werkt ook als je offline bent en na een herstart.",
-                "§7Breek hem om hem terug te krijgen.",
-                "§7Maximaal §f" + MAX_CHUNKLOADERS_PER_PLAYER + " §7per speler.",
-                "", "§b§lOnzeSMP Chunk Loader"));
+        call(
+                meta,
+                "setLore",
+                List.of(
+                        "§7Houdt de chunk waarin je hem plaatst altijd geladen.",
+                        "§7Werkt ook als je offline bent en na een herstart.",
+                        "§7Breek hem om hem terug te krijgen.",
+                        "§7Maximaal §f" + MAX_CHUNKLOADERS_PER_PLAYER + " §7per speler.",
+                        "",
+                        "§b§lOnzeSMP Chunk Loader"));
         Object pdc = call(meta, "getPersistentDataContainer");
         call(pdc, "set", chunkLoaderItemKey, stringType, "true");
         call(item, "setItemMeta", meta);
@@ -886,7 +972,9 @@ public final class PlaceableGemSpawnerSystem {
             Object pdc = call(meta, "getPersistentDataContainer");
             Object value = call(pdc, "get", chunkLoaderItemKey, stringType);
             return value != null && "true".equals(String.valueOf(value));
-        } catch (Throwable ignored) { return false; }
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private boolean placeChunkLoader(Object player, Object block) {
@@ -907,7 +995,9 @@ public final class PlaceableGemSpawnerSystem {
                 return false;
             }
             if (countChunkSlots() >= MAX_ALWAYS_LOADED_REDSTONE_CHUNKS) {
-                send(player, "§cDe globale limiet van " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " geladen chunks is bereikt.");
+                send(
+                        player,
+                        "§cDe globale limiet van " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " geladen chunks is bereikt.");
                 return false;
             }
             if (!acquireRedstoneChunkTicket(identity)) {
@@ -928,8 +1018,10 @@ public final class PlaceableGemSpawnerSystem {
                 send(player, "§cDe chunkloader kon niet worden opgeslagen; plaatsing is geannuleerd.");
                 return false;
             }
-            send(player, "§aChunk Loader geplaatst! Deze chunk blijft nu altijd geladen. §7("
-                    + countChunkLoaders(id) + "/" + MAX_CHUNKLOADERS_PER_PLAYER + ")");
+            send(
+                    player,
+                    "§aChunk Loader geplaatst! Deze chunk blijft nu altijd geladen. §7(" + countChunkLoaders(id) + "/"
+                            + MAX_CHUNKLOADERS_PER_PLAYER + ")");
             return true;
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Chunk Loader plaatsen", root(error));
@@ -954,13 +1046,16 @@ public final class PlaceableGemSpawnerSystem {
                 int y = Integer.parseInt(parts[2]);
                 int z = Integer.parseInt(parts[3]);
                 if (particle == null) particle = enumValue("org.bukkit.Particle", "END_ROD");
-                Object base = construct(type("org.bukkit.Location"), world, (double) x + 0.5, (double) y, (double) z + 0.5);
+                Object base =
+                        construct(type("org.bukkit.Location"), world, (double) x + 0.5, (double) y, (double) z + 0.5);
                 call(world, "spawnParticle", particle, base, 2, 0.05, 0.05, 0.05, 0.0);
                 for (int i = 1; i <= 10; i += 2) {
-                    Object spot = construct(type("org.bukkit.Location"), world, (double) x + 0.5, (double) y + i, (double) z + 0.5);
+                    Object spot = construct(
+                            type("org.bukkit.Location"), world, (double) x + 0.5, (double) y + i, (double) z + 0.5);
                     call(world, "spawnParticle", particle, spot, 1, 0.04, 0.04, 0.04, 0.0);
                 }
-            } catch (Throwable ignored) { }
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -971,7 +1066,10 @@ public final class PlaceableGemSpawnerSystem {
                 String id = uuid(target);
                 Object nameValue = call(target, "getName");
                 String displayName = nameValue == null ? playerName : String.valueOf(nameValue);
-                send(sender, "§eAutomatische verkoop totaal voor §f" + displayName + "§e: §a$" + MONEY.format(autoEarnings(id)));
+                send(
+                        sender,
+                        "§eAutomatische verkoop totaal voor §f" + displayName + "§e: §a$"
+                                + MONEY.format(autoEarnings(id)));
                 return;
             }
             Map<String, Double> earnings = new HashMap<>();
@@ -1002,8 +1100,10 @@ public final class PlaceableGemSpawnerSystem {
                 }
                 send(sender, "§e#" + (i + 1) + " §f" + name + " §8» §a$" + MONEY.format(entry.getValue()));
             }
-            send(sender, "§7Totaal uitbetaald: §a$" + MONEY.format(overall)
-                    + (ranking.size() > shown ? " §8(Top 20 van " + ranking.size() + " spelers)" : ""));
+            send(
+                    sender,
+                    "§7Totaal uitbetaald: §a$" + MONEY.format(overall)
+                            + (ranking.size() > shown ? " §8(Top 20 van " + ranking.size() + " spelers)" : ""));
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Auto Sell Chest money command", root(error));
             send(sender, "§cDe opbrengsten van Auto Sell Chest en Sell Hopper konden niet worden geladen.");
@@ -1015,8 +1115,9 @@ public final class PlaceableGemSpawnerSystem {
         Object exact = call(bukkit, "getPlayerExact", playerName);
         if (exact != null) return exact;
         Object onlinePlayers = call(bukkit, "getOnlinePlayers");
-        if (onlinePlayers instanceof Iterable<?> players) for (Object player : players)
-            if (String.valueOf(call(player, "getName")).equalsIgnoreCase(playerName)) return player;
+        if (onlinePlayers instanceof Iterable<?> players)
+            for (Object player : players)
+                if (String.valueOf(call(player, "getName")).equalsIgnoreCase(playerName)) return player;
         return call(bukkit, "getOfflinePlayer", playerName);
     }
 
@@ -1188,8 +1289,11 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private static double parseDouble(String value, double fallback) {
-        try { return value == null ? fallback : Double.parseDouble(value); }
-        catch (RuntimeException ignored) { return fallback; }
+        try {
+            return value == null ? fallback : Double.parseDouble(value);
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
     }
 
     private void start() throws Exception {
@@ -1197,31 +1301,46 @@ public final class PlaceableGemSpawnerSystem {
         Files.createDirectories(sellChestFolder);
         Files.createDirectories(redstoneChunkFolder);
         loadPropertiesWithBackup(data, dataFile, dataBackupFile, "GemShop spawnerdata");
-        if (Files.exists(dataFile) && !Files.exists(dataBackupFile)) try {
-            copyFileAtomically(dataFile, dataBackupFile);
-        } catch (IOException error) {
-            logger.log(Level.WARNING, "Eerste back-up van GemShop spawnerdata kon niet worden gemaakt.", error);
-        }
-        if (Files.exists(sellChestFile)) try (var in = Files.newInputStream(sellChestFile)) { sellChestData.load(in); }
-        if (Files.exists(redstoneChunkFile)) try (var in = Files.newInputStream(redstoneChunkFile)) { redstoneChunkData.load(in); }
+        if (Files.exists(dataFile) && !Files.exists(dataBackupFile))
+            try {
+                copyFileAtomically(dataFile, dataBackupFile);
+            } catch (IOException error) {
+                logger.log(Level.WARNING, "Eerste back-up van GemShop spawnerdata kon niet worden gemaakt.", error);
+            }
+        if (Files.exists(sellChestFile))
+            try (var in = Files.newInputStream(sellChestFile)) {
+                sellChestData.load(in);
+            }
+        if (Files.exists(redstoneChunkFile))
+            try (var in = Files.newInputStream(redstoneChunkFile)) {
+                redstoneChunkData.load(in);
+            }
         List<String> legacySellChestProperties = new ArrayList<>();
-        for (String property : data.stringPropertyNames()) if (property.startsWith(AUTO_CHEST_PREFIX)) {
-            legacySellChestProperties.add(property);
-            if (!sellChestData.containsKey(property)) sellChestData.setProperty(property, data.getProperty(property));
-        }
+        for (String property : data.stringPropertyNames())
+            if (property.startsWith(AUTO_CHEST_PREFIX)) {
+                legacySellChestProperties.add(property);
+                if (!sellChestData.containsKey(property))
+                    sellChestData.setProperty(property, data.getProperty(property));
+            }
         if (!legacySellChestProperties.isEmpty()) {
             sellChestDirty = true;
             if (saveSellChestData()) {
                 for (String property : legacySellChestProperties) data.remove(property);
                 dirty = true;
-                if (!saveNow()) logger.warning("Oude Auto Sell Chest-data is gekopieerd, maar kon nog niet uit het spawnerbestand worden verwijderd.");
-            } else logger.warning("Oude Auto Sell Chest-data blijft in het spawnerbestand staan totdat de nieuwe sellchests-map opgeslagen kan worden.");
+                if (!saveNow())
+                    logger.warning(
+                            "Oude Auto Sell Chest-data is gekopieerd, maar kon nog niet uit het spawnerbestand worden verwijderd.");
+            } else
+                logger.warning(
+                        "Oude Auto Sell Chest-data blijft in het spawnerbestand staan totdat de nieuwe sellchests-map opgeslagen kan worden.");
         }
-        if (Files.exists(rewardFile)) try (var in = Files.newInputStream(rewardFile)) { rewardData.load(in); }
-        catch (IOException | IllegalArgumentException error) {
-            logger.log(Level.WARNING, "Gem-beloningen konden niet worden geladen; de teller start opnieuw.", error);
-            rewardData.clear();
-        }
+        if (Files.exists(rewardFile))
+            try (var in = Files.newInputStream(rewardFile)) {
+                rewardData.load(in);
+            } catch (IOException | IllegalArgumentException error) {
+                logger.log(Level.WARNING, "Gem-beloningen konden niet worden geladen; de teller start opnieuw.", error);
+                rewardData.clear();
+            }
         for (String property : data.stringPropertyNames()) {
             if (property.startsWith(PREFIX) && property.endsWith(".type"))
                 locations.add(property.substring(0, property.length() - 5));
@@ -1256,7 +1375,9 @@ public final class PlaceableGemSpawnerSystem {
         migrateChunkloaders();
         loadRedstoneChunkTickets();
         loadSpawnerChunkTickets();
-        if (dirty && !saveNow()) logger.warning("Herstelde spawnerdata blijft voorlopig in geheugen staan; de automatische opslag probeert opnieuw.");
+        if (dirty && !saveNow())
+            logger.warning(
+                    "Herstelde spawnerdata blijft voorlopig in geheugen staan; de automatische opslag probeert opnieuw.");
 
         listen("org.bukkit.event.block.BlockPlaceEvent", "HIGHEST", this::onPlace);
         listen("org.bukkit.event.player.PlayerInteractEvent", "HIGHEST", this::onInteract);
@@ -1278,10 +1399,14 @@ public final class PlaceableGemSpawnerSystem {
         listenVoteRewards();
         listen("org.bukkit.event.server.PluginDisableEvent", "MONITOR", this::onDisable);
 
-        call(call(type("org.bukkit.Bukkit"), "getScheduler"), "runTaskTimer", plugin,
-                (Runnable) this::tick, 1L, 1L);
-        call(call(type("org.bukkit.Bukkit"), "getScheduler"), "runTaskTimer", plugin,
-                (Runnable) this::tickChunkLoaderBeams, 40L, 20L);
+        call(call(type("org.bukkit.Bukkit"), "getScheduler"), "runTaskTimer", plugin, (Runnable) this::tick, 1L, 1L);
+        call(
+                call(type("org.bukkit.Bukkit"), "getScheduler"),
+                "runTaskTimer",
+                plugin,
+                (Runnable) this::tickChunkLoaderBeams,
+                40L,
+                20L);
         logger.info("GemShop spawners geladen: plaatsbaar, eigen opslag, hopper, XP en upgrades.");
     }
 
@@ -1289,8 +1414,14 @@ public final class PlaceableGemSpawnerSystem {
         try {
             Object inventory = inventory(54, "§b§lGemShop §8• §fSpawners");
             border(inventory, "CYAN_STAINED_GLASS_PANE", "§b");
-            set(inventory, 4, icon("AMETHYST_SHARD", 1, "§b§lJouw Gems",
-                    List.of("§7Saldo: §d" + gems(player), "", "§7Spawner- en upgradeprijzen zijn 50% lager.")));
+            set(
+                    inventory,
+                    4,
+                    icon(
+                            "AMETHYST_SHARD",
+                            1,
+                            "§b§lJouw Gems",
+                            List.of("§7Saldo: §d" + gems(player), "", "§7Spawner- en upgradeprijzen zijn 50% lager.")));
             String[] types = {"zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton"};
             int[] slots = {10, 12, 14, 28, 30, 32};
             for (int i = 0; i < types.length; i++) {
@@ -1301,45 +1432,105 @@ public final class PlaceableGemSpawnerSystem {
                 int interval = Math.max(1, numberField(def, "intervalSec").intValue());
                 int xp = Math.max(0, numberField(def, "xpPerCycle").intValue());
                 long capacity = Math.max(0, numberField(def, "capacity").longValue());
-                set(inventory, slots[i], icon(material, 1, "§e§l" + name + " Spawner", List.of(
-                        "§7Prijs: §d" + price + " Gems", "§7Productie: §f" + interval + " sec.",
-                        "§7XP per cyclus: §f" + xp, "§7Opslag: §f" + capacity + " items", "",
-                        "§aKlik om een plaatsbare spawner te kopen.")));
+                set(
+                        inventory,
+                        slots[i],
+                        icon(
+                                material,
+                                1,
+                                "§e§l" + name + " Spawner",
+                                List.of(
+                                        "§7Prijs: §d" + price + " Gems",
+                                        "§7Productie: §f" + interval + " sec.",
+                                        "§7XP per cyclus: §f" + xp,
+                                        "§7Opslag: §f" + capacity + " items",
+                                        "",
+                                        "§aKlik om een plaatsbare spawner te kopen.")));
             }
-            set(inventory, 16, autoSellChestItem(1, "§6§lAuto Sell Chest", List.of(
-                    "§7Prijs: §d200 Gems", "§7Verkoopt automatisch items uit deze chest.",
-                    "§7Opbrengst gaat naar de plaatser, ook offline.",
-                    "§7Trust: §f/autosellchest trust <speler> §8(meerdere)",
-                    "§7Teambank: §f/autosellchest team", "", "§aKlik om te kopen.")));
-            set(inventory, 25, sellHopperItem(1, "§b§lSell Hopper", List.of(
-                    "§7Prijs: §d500 Gems", "§7Verkoopt automatisch items die in de hopper komen.",
-                    "§7Opbrengst gaat naar de plaatser, ook offline.",
-                    "§7Trust: §f/autosellhoppers trust <speler> §8(meerdere)",
-                    "§7Teambank: §f/autosellhoppers team", "", "§aKlik om te kopen.")));
-            set(inventory, 20, icon("LODESTONE", 1, "§b§lChunk Loader", List.of(
-                    "§7Prijs: §d" + CHUNKLOADER_PRICE + " Gems",
-                    "§7Plaats hem in een chunk om die altijd geladen te houden.",
-                    "§7Werkt ook als je offline bent en na een herstart.",
-                    "§7Maximaal §f" + MAX_CHUNKLOADERS_PER_PLAYER + " §7per speler.",
-                    "", "§aKlik om te kopen.")));
+            set(
+                    inventory,
+                    16,
+                    autoSellChestItem(
+                            1,
+                            "§6§lAuto Sell Chest",
+                            List.of(
+                                    "§7Prijs: §d200 Gems",
+                                    "§7Verkoopt automatisch items uit deze chest.",
+                                    "§7Opbrengst gaat naar de plaatser, ook offline.",
+                                    "§7Trust: §f/autosellchest trust <speler> §8(meerdere)",
+                                    "§7Teambank: §f/autosellchest team",
+                                    "",
+                                    "§aKlik om te kopen.")));
+            set(
+                    inventory,
+                    25,
+                    sellHopperItem(
+                            1,
+                            "§b§lSell Hopper",
+                            List.of(
+                                    "§7Prijs: §d500 Gems",
+                                    "§7Verkoopt automatisch items die in de hopper komen.",
+                                    "§7Opbrengst gaat naar de plaatser, ook offline.",
+                                    "§7Trust: §f/autosellhoppers trust <speler> §8(meerdere)",
+                                    "§7Teambank: §f/autosellhoppers team",
+                                    "",
+                                    "§aKlik om te kopen.")));
+            set(
+                    inventory,
+                    20,
+                    icon(
+                            "LODESTONE",
+                            1,
+                            "§b§lChunk Loader",
+                            List.of(
+                                    "§7Prijs: §d" + CHUNKLOADER_PRICE + " Gems",
+                                    "§7Plaats hem in een chunk om die altijd geladen te houden.",
+                                    "§7Werkt ook als je offline bent en na een herstart.",
+                                    "§7Maximaal §f" + MAX_CHUNKLOADERS_PER_PLAYER + " §7per speler.",
+                                    "",
+                                    "§aKlik om te kopen.")));
             for (int i = 0; i < CRATE_KEY_OFFERS.length; i++) {
                 String[] offer = CRATE_KEY_OFFERS[i];
                 long price = Long.parseLong(offer[1]);
-                set(inventory, CRATE_KEY_SLOTS[i], icon("TRIPWIRE_HOOK", 1,
-                        offer[2] + "§l" + offer[3] + " Key",
-                        List.of("§7Prijs: §d" + price + " Gems",
-                                "§7OnzeSMP Crate Key",
-                                "§7Gebruik bij: " + offer[2] + offer[3],
-                                "", "§aKlik om te kopen.")));
+                set(
+                        inventory,
+                        CRATE_KEY_SLOTS[i],
+                        icon(
+                                "TRIPWIRE_HOOK",
+                                1,
+                                offer[2] + "§l" + offer[3] + " Key",
+                                List.of(
+                                        "§7Prijs: §d" + price + " Gems",
+                                        "§7OnzeSMP Crate Key",
+                                        "§7Gebruik bij: " + offer[2] + offer[3],
+                                        "",
+                                        "§aKlik om te kopen.")));
             }
-            set(inventory, 40, icon("END_ROD", 1, "§b§lCRATE KEYS",
-                    List.of("§7Koop keys voor de OnzeSMP crates.",
-                            "§7Rechtsklik de bijbehorende crate om te openen.")));
-            set(inventory, 49, icon("BOOK", 1, "§b§lGems verdienen", List.of(
-                    "§720 chatberichten: §f+200 Gems (max. 5 keer per dag)",
-                    "§7Dagelijkse login: §f+50 Gems", "§725 monsters verslaan: §f+25 Gems (max. 4 keer per dag)",
-                    "§7Stemmen: §f+50 Gems per geldige stem.", "", "§7Rechtsklik opent het spawner-menu.",
-                    "§7Shift-rechtsklik met hetzelfde type stapelt spawners.")));
+            set(
+                    inventory,
+                    40,
+                    icon(
+                            "END_ROD",
+                            1,
+                            "§b§lCRATE KEYS",
+                            List.of(
+                                    "§7Koop keys voor de OnzeSMP crates.",
+                                    "§7Rechtsklik de bijbehorende crate om te openen.")));
+            set(
+                    inventory,
+                    49,
+                    icon(
+                            "BOOK",
+                            1,
+                            "§b§lGems verdienen",
+                            List.of(
+                                    "§720 chatberichten: §f+200 Gems (max. 5 keer per dag)",
+                                    "§7Dagelijkse login: §f+50 Gems",
+                                    "§725 monsters verslaan: §f+25 Gems (max. 4 keer per dag)",
+                                    "§7Stemmen: §f+50 Gems per geldige stem.",
+                                    "",
+                                    "§7Rechtsklik opent het spawner-menu.",
+                                    "§7Shift-rechtsklik met hetzelfde type stapelt spawners.")));
             call(player, "openInventory", inventory);
             menus.put(inventory, new MenuSession(null, "shop"));
         } catch (Throwable error) {
@@ -1422,8 +1613,10 @@ public final class PlaceableGemSpawnerSystem {
                 send(player, "§eSpawner geplaatst, maar de limiet van 100 geladen spawnerchunks is bereikt.");
             }
         } catch (Throwable error) {
-            try { if (isAutoSellChestItem(call(event, "getItemInHand"))) cancel(event); }
-            catch (Throwable ignored) { }
+            try {
+                if (isAutoSellChestItem(call(event, "getItemInHand"))) cancel(event);
+            } catch (Throwable ignored) {
+            }
             logger.log(Level.WARNING, "Plaatsen GemShop spawner", root(error));
         }
     }
@@ -1478,8 +1671,10 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private void onRedstoneSelectorQuit(Object event) {
-        try { redstoneSelections.remove(uuid(call(event, "getPlayer"))); }
-        catch (Throwable ignored) { }
+        try {
+            redstoneSelections.remove(uuid(call(event, "getPlayer")));
+        } catch (Throwable ignored) {
+        }
     }
 
     private void onBreak(Object event) {
@@ -1551,8 +1746,12 @@ public final class PlaceableGemSpawnerSystem {
                 Object location = call(block, "getLocation");
                 call(block, "setType", enumValue("org.bukkit.Material", "AIR"));
                 for (Object stack : remaining) call(call(block, "getWorld"), "dropItemNaturally", location, stack);
-                call(call(block, "getWorld"), "dropItemNaturally", location,
-                        sellHopperItem(1, "§b§lSell Hopper", List.of("§7Verkoopt items automatisch voor de Shop-prijs.")));
+                call(
+                        call(block, "getWorld"),
+                        "dropItemNaturally",
+                        location,
+                        sellHopperItem(
+                                1, "§b§lSell Hopper", List.of("§7Verkoopt items automatisch voor de Shop-prijs.")));
                 send(player, "§aSell Hopper verwijderd. Niet-verkoopbare items zijn veilig gedropt.");
                 return;
             }
@@ -1589,8 +1788,12 @@ public final class PlaceableGemSpawnerSystem {
                 Object location = call(block, "getLocation");
                 call(block, "setType", enumValue("org.bukkit.Material", "AIR"));
                 for (Object stack : remaining) call(call(block, "getWorld"), "dropItemNaturally", location, stack);
-                call(call(block, "getWorld"), "dropItemNaturally", location, autoSellChestItem(1,
-                        "§6§lAuto Sell Chest", List.of("§7Verkoopt automatisch items uit deze chest.")));
+                call(
+                        call(block, "getWorld"),
+                        "dropItemNaturally",
+                        location,
+                        autoSellChestItem(
+                                1, "§6§lAuto Sell Chest", List.of("§7Verkoopt automatisch items uit deze chest.")));
                 releaseUnusedAutoChestChunk(chestKey);
                 send(player, "§aAuto Sell Chest verwijderd. Niet-verkoopbare items zijn veilig gedropt.");
                 return;
@@ -1606,7 +1809,8 @@ public final class PlaceableGemSpawnerSystem {
             cancel(event);
             if (destroySpawner(block, key, call(block, "getLocation"), true))
                 send(player, "§aSpawner verwijderd. De opgeslagen items en XP zijn veilig uitgegeven.");
-            else send(player, "§cOpslag kon niet worden opgeslagen; de spawner is behouden. Probeer het later opnieuw.");
+            else
+                send(player, "§cOpslag kon niet worden opgeslagen; de spawner is behouden. Probeer het later opnieuw.");
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Verwijderen GemShop spawner", root(error));
         }
@@ -1617,11 +1821,17 @@ public final class PlaceableGemSpawnerSystem {
             Object block = call(call(event, "getSpawner"), "getBlock");
             String key = key(call(block, "getLocation"));
             if (data.containsKey(key + ".type") && !bool(key + ".enabled", true)) cancel(event);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
     }
 
-    private void onBlockExplode(Object event) { preserveExplodedSpawners(event); }
-    private void onEntityExplode(Object event) { preserveExplodedSpawners(event); }
+    private void onBlockExplode(Object event) {
+        preserveExplodedSpawners(event);
+    }
+
+    private void onEntityExplode(Object event) {
+        preserveExplodedSpawners(event);
+    }
 
     private void onRewardChat(Object event) {
         try {
@@ -1635,8 +1845,7 @@ public final class PlaceableGemSpawnerSystem {
             boolean persisted = true;
             synchronized (rewardLock) {
                 long now = System.currentTimeMillis();
-                if (now - lastChatAt.getOrDefault(id, 0L) < 5000L
-                        || normalized.equals(lastChatMessage.get(id))) return;
+                if (now - lastChatAt.getOrDefault(id, 0L) < 5000L || normalized.equals(lastChatMessage.get(id))) return;
                 lastChatAt.put(id, now);
                 lastChatMessage.put(id, normalized);
 
@@ -1655,9 +1864,12 @@ public final class PlaceableGemSpawnerSystem {
                 if (count % 5 == 0 || reward) persisted = saveRewardData();
                 if (reward && !persisted) reward = false;
             }
-            if (reward) runOnMain(() -> giveRewardGems(player, 200,
-                    "§7Je hebt 20 chatberichten gestuurd! (maximaal 5 keer per dag)"));
-        } catch (Throwable error) { logger.log(Level.WARNING, "Chat-Gem beloning", root(error)); }
+            if (reward)
+                runOnMain(() ->
+                        giveRewardGems(player, 200, "§7Je hebt 20 chatberichten gestuurd! (maximaal 5 keer per dag)"));
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Chat-Gem beloning", root(error));
+        }
     }
 
     private void onGemRewardJoin(Object event) {
@@ -1677,7 +1889,9 @@ public final class PlaceableGemSpawnerSystem {
                 }
             }
             giveRewardGems(player, 50, "§7Dagelijkse inlogbonus!");
-        } catch (Throwable error) { logger.log(Level.WARNING, "Dagelijkse Gem-inlogbonus", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Dagelijkse Gem-inlogbonus", root(error));
+        }
     }
 
     private void onMobRewardDeath(Object event) {
@@ -1705,18 +1919,24 @@ public final class PlaceableGemSpawnerSystem {
                 if (reward && !persisted) reward = false;
             }
             if (reward) giveRewardGems(player, 25, "§7Beloning voor 25 verslagen monsters! (maximaal 4 keer per dag)");
-        } catch (Throwable error) { logger.log(Level.WARNING, "Monsterkill-Gem beloning", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Monsterkill-Gem beloning", root(error));
+        }
     }
 
     private void listenVoteRewards() {
         try {
-            Class<?> voteEvent = Class.forName("com.vexsoftware.votifier.model.VotifierEvent", false,
+            Class<?> voteEvent = Class.forName(
+                    "com.vexsoftware.votifier.model.VotifierEvent",
+                    false,
                     plugin.getClass().getClassLoader());
             listen(voteEvent, "com.vexsoftware.votifier.model.VotifierEvent", "MONITOR", this::onVoteReward);
             logger.info("Gem-beloning voor stemmen gekoppeld aan Votifier/NuVotifier.");
         } catch (ClassNotFoundException ignored) {
             logger.info("Votifier niet gevonden; Gem-beloning voor stemmen is niet actief.");
-        } catch (Throwable error) { logger.log(Level.WARNING, "Vote-Gem beloning kon niet worden gekoppeld", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Vote-Gem beloning kon niet worden gekoppeld", root(error));
+        }
     }
 
     private void onVoteReward(Object event) {
@@ -1725,7 +1945,9 @@ public final class PlaceableGemSpawnerSystem {
             String username = String.valueOf(call(vote, "getUsername")).trim();
             if (!username.matches("[A-Za-z0-9_]{1,16}")) return;
             runOnMain(() -> awardVoteGems(username));
-        } catch (Throwable error) { logger.log(Level.WARNING, "Vote-Gem event verwerken", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Vote-Gem event verwerken", root(error));
+        }
     }
 
     private void awardVoteGems(String username) {
@@ -1742,7 +1964,9 @@ public final class PlaceableGemSpawnerSystem {
                 rewardData.setProperty(key, Long.toString(next));
                 saveRewardData();
             }
-        } catch (Throwable error) { logger.log(Level.WARNING, "Vote-Gem beloning uitbetalen", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Vote-Gem beloning uitbetalen", root(error));
+        }
     }
 
     private void deliverPendingVoteGems(Object player) {
@@ -1764,7 +1988,9 @@ public final class PlaceableGemSpawnerSystem {
         try {
             staticHelper("addGems", player, amount);
             send(player, "§a+" + amount + " Gems §8» " + message);
-        } catch (Throwable error) { logger.log(Level.WARNING, "Gems uitbetalen mislukt", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Gems uitbetalen mislukt", root(error));
+        }
     }
 
     private void runOnMain(Runnable task) {
@@ -1772,7 +1998,9 @@ public final class PlaceableGemSpawnerSystem {
         call(scheduler, "runTask", plugin, task);
     }
 
-    private String rewardDate() { return LocalDate.now(ZoneId.of("Europe/Amsterdam")).toString(); }
+    private String rewardDate() {
+        return LocalDate.now(ZoneId.of("Europe/Amsterdam")).toString();
+    }
 
     private void resetDailyCounter(String id, String kind, String today) {
         String dateKey = id + "." + kind + "-date";
@@ -1783,13 +2011,19 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private int rewardInt(String key, int fallback) {
-        try { return Math.max(0, Integer.parseInt(rewardData.getProperty(key, Integer.toString(fallback)))); }
-        catch (RuntimeException ignored) { return fallback; }
+        try {
+            return Math.max(0, Integer.parseInt(rewardData.getProperty(key, Integer.toString(fallback))));
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
     }
 
     private long rewardLong(String key, long fallback) {
-        try { return Math.max(0, Long.parseLong(rewardData.getProperty(key, Long.toString(fallback)))); }
-        catch (RuntimeException ignored) { return fallback; }
+        try {
+            return Math.max(0, Long.parseLong(rewardData.getProperty(key, Long.toString(fallback))));
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
     }
 
     private boolean saveRewardData() {
@@ -1801,9 +2035,15 @@ public final class PlaceableGemSpawnerSystem {
                 Path temp = Files.createTempFile(rewardFile.getParent(), "gem-rewards-", ".tmp");
                 try {
                     Files.write(temp, bytes.toByteArray());
-                    try { Files.move(temp, rewardFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-                    catch (AtomicMoveNotSupportedException error) { Files.move(temp, rewardFile, StandardCopyOption.REPLACE_EXISTING); }
-                } finally { Files.deleteIfExists(temp); }
+                    try {
+                        Files.move(
+                                temp, rewardFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                    } catch (AtomicMoveNotSupportedException error) {
+                        Files.move(temp, rewardFile, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(temp);
+                }
                 return true;
             } catch (IOException error) {
                 logger.log(Level.SEVERE, "Gem-beloningen konden niet worden opgeslagen", error);
@@ -1824,12 +2064,15 @@ public final class PlaceableGemSpawnerSystem {
                     String worldName = String.valueOf(call(call(location, "getWorld"), "getName"));
                     int chunkX = ((Number) call(location, "getBlockX")).intValue() >> 4;
                     int chunkZ = ((Number) call(location, "getBlockZ")).intValue() >> 4;
-                    String stored = redstoneChunkData.getProperty(CHUNK_BLOCK_PREFIX + chunkEncoded(redstoneChunkIdentity(worldName, chunkX, chunkZ)));
+                    String stored = redstoneChunkData.getProperty(
+                            CHUNK_BLOCK_PREFIX + chunkEncoded(redstoneChunkIdentity(worldName, chunkX, chunkZ)));
                     return data.containsKey(key + ".type")
                             || sellChestData.containsKey(autoChestKey(location) + ".owner")
                             || sellChestData.containsKey(sellHopperKey(location) + ".owner")
                             || (stored != null && stored.equals(chunkLoaderLocation(location)));
-                } catch (Throwable ignored) { return false; }
+                } catch (Throwable ignored) {
+                    return false;
+                }
             });
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Beschermen spawner bij explosie", root(error));
@@ -1869,18 +2112,20 @@ public final class PlaceableGemSpawnerSystem {
                     openShopGui(player);
                     return;
                 }
-                for (int i = 0; i < CRATE_KEY_OFFERS.length; i++) if (slot == CRATE_KEY_SLOTS[i]) {
-                    buyCrateKey(player, CRATE_KEY_OFFERS[i][0]);
-                    openShopGui(player);
-                    return;
-                }
+                for (int i = 0; i < CRATE_KEY_OFFERS.length; i++)
+                    if (slot == CRATE_KEY_SLOTS[i]) {
+                        buyCrateKey(player, CRATE_KEY_OFFERS[i][0]);
+                        openShopGui(player);
+                        return;
+                    }
                 String[] types = {"zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton"};
                 int[] slots = {10, 12, 14, 28, 30, 32};
-                for (int i = 0; i < slots.length; i++) if (slot == slots[i]) {
-                    buy(player, types[i]);
-                    openShopGui(player);
-                    return;
-                }
+                for (int i = 0; i < slots.length; i++)
+                    if (slot == slots[i]) {
+                        buy(player, types[i]);
+                        openShopGui(player);
+                        return;
+                    }
             } else if ("main".equals(session.mode)) {
                 if (slot == 11) openItems(player, session.key);
                 else if (slot == 13) toggleMob(player, session.key);
@@ -1918,12 +2163,15 @@ public final class PlaceableGemSpawnerSystem {
             Object top = call(call(event, "getView"), "getTopInventory");
             if (!menus.containsKey(top)) return;
             cancel(event);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void onInventoryClose(Object event) {
-        try { menus.remove(call(call(event, "getView"), "getTopInventory")); }
-        catch (Throwable ignored) { }
+        try {
+            menus.remove(call(call(event, "getView"), "getTopInventory"));
+        } catch (Throwable ignored) {
+        }
     }
 
     private void onSellChestOpen(Object event) {
@@ -1947,7 +2195,8 @@ public final class PlaceableGemSpawnerSystem {
                 cancel(event);
                 send(player, "§cAlleen de eigenaar of staff kan deze Sell Hopper openen.");
             }
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
     }
 
     private void onSellChestMove(Object event) {
@@ -1983,22 +2232,30 @@ public final class PlaceableGemSpawnerSystem {
 
     private String autoChestKeyForInventory(Object inventory) {
         Object location = null;
-        try { location = call(inventory, "getLocation"); }
-        catch (Throwable ignored) { }
+        try {
+            location = call(inventory, "getLocation");
+        } catch (Throwable ignored) {
+        }
         String match = registeredAutoChestAt(location);
         if (match != null) return match;
 
         Object holder = null;
-        try { holder = call(inventory, "getHolder"); }
-        catch (Throwable ignored) { }
-        try { match = registeredAutoChestAt(call(holder, "getLocation")); }
-        catch (Throwable ignored) { }
+        try {
+            holder = call(inventory, "getHolder");
+        } catch (Throwable ignored) {
+        }
+        try {
+            match = registeredAutoChestAt(call(holder, "getLocation"));
+        } catch (Throwable ignored) {
+        }
         if (match != null) return match;
-        for (String sideName : List.of("getLeftSide", "getRightSide")) try {
-            Object side = call(holder, sideName);
-            match = registeredAutoChestAt(call(side, "getLocation"));
-            if (match != null) return match;
-        } catch (Throwable ignored) { }
+        for (String sideName : List.of("getLeftSide", "getRightSide"))
+            try {
+                Object side = call(holder, sideName);
+                match = registeredAutoChestAt(call(side, "getLocation"));
+                if (match != null) return match;
+            } catch (Throwable ignored) {
+            }
         return null;
     }
 
@@ -2010,11 +2267,16 @@ public final class PlaceableGemSpawnerSystem {
 
     private String sellHopperKeyForInventory(Object inventory) {
         Object location = null;
-        try { location = call(inventory, "getLocation"); } catch (Throwable ignored) { }
+        try {
+            location = call(inventory, "getLocation");
+        } catch (Throwable ignored) {
+        }
         String match = registeredSellHopperAt(location);
         if (match != null) return match;
-        try { match = registeredSellHopperAt(call(call(inventory, "getHolder"), "getLocation")); }
-        catch (Throwable ignored) { }
+        try {
+            match = registeredSellHopperAt(call(call(inventory, "getHolder"), "getLocation"));
+        } catch (Throwable ignored) {
+        }
         return match;
     }
 
@@ -2028,7 +2290,12 @@ public final class PlaceableGemSpawnerSystem {
         Object location = autoChestLocation(chestKey);
         if (location == null) return null;
         Object world = call(location, "getWorld");
-        Object block = call(world, "getBlockAt", call(location, "getBlockX"), call(location, "getBlockY"), call(location, "getBlockZ"));
+        Object block = call(
+                world,
+                "getBlockAt",
+                call(location, "getBlockX"),
+                call(location, "getBlockY"),
+                call(location, "getBlockZ"));
         if (!"CHEST".equals(String.valueOf(call(block, "getType")))) return null;
         return call(call(block, "getState"), "getBlockInventory");
     }
@@ -2054,7 +2321,8 @@ public final class PlaceableGemSpawnerSystem {
             Object contents = call(source, "getContents");
             for (int slot = 0; slot < Array.getLength(contents); slot++) {
                 Object stack = Array.get(contents, slot);
-                if (stack == null || isSpecialGemShopItem(stack) || !(Boolean) call(stack, "isSimilar", expectedItem)) continue;
+                if (stack == null || isSpecialGemShopItem(stack) || !(Boolean) call(stack, "isSimilar", expectedItem))
+                    continue;
                 int amount = ((Number) call(stack, "getAmount")).intValue();
                 if (amount <= 0) continue;
                 String material = String.valueOf(call(call(stack, "getType"), "name"));
@@ -2076,7 +2344,8 @@ public final class PlaceableGemSpawnerSystem {
                 return;
             }
         } catch (Throwable error) {
-            logger.log(Level.WARNING, "Hopper-stack naar Auto Sell Chest verplaatsen mislukt: " + chestKey, root(error));
+            logger.log(
+                    Level.WARNING, "Hopper-stack naar Auto Sell Chest verplaatsen mislukt: " + chestKey, root(error));
         }
     }
 
@@ -2088,7 +2357,8 @@ public final class PlaceableGemSpawnerSystem {
             Object contents = call(source, "getContents");
             for (int slot = 0; slot < Array.getLength(contents); slot++) {
                 Object stack = Array.get(contents, slot);
-                if (stack == null || isSpecialGemShopItem(stack) || !(Boolean) call(stack, "isSimilar", expectedItem)) continue;
+                if (stack == null || isSpecialGemShopItem(stack) || !(Boolean) call(stack, "isSimilar", expectedItem))
+                    continue;
                 int amount = ((Number) call(stack, "getAmount")).intValue();
                 if (amount <= 0) continue;
                 String material = String.valueOf(call(call(stack, "getType"), "name"));
@@ -2127,7 +2397,9 @@ public final class PlaceableGemSpawnerSystem {
             menus.clear();
             redstoneSelections.clear();
             active = null;
-        } catch (Throwable error) { logger.log(Level.WARNING, "Opslaan GemShop spawners", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Opslaan GemShop spawners", root(error));
+        }
     }
 
     private void openMain(Object player, String key) {
@@ -2139,22 +2411,69 @@ public final class PlaceableGemSpawnerSystem {
             long items = storedTotal(key);
             long xp = longValue(key + ".xp", 0);
             boolean enabled = bool(key + ".enabled", true);
-            set(inv, 11, icon("CHEST", 1, "§e§lSpawner Items", List.of("§7Opgeslagen: §f" + items,
-                    "§7Spawnerstapel: §f" + count, "§7XP: §f" + xp, "", "§aOpen itemopslag.")));
-            set(inv, 13, icon(enabled ? "SPAWNER" : "BARRIER", 1,
-                    "§6§lSpawn Mob: " + (enabled ? "§aAAN" : "§cUIT"),
-                    List.of("§7Dit zet alleen mob-spawns aan of uit.", "§7Items en XP blijven geproduceerd worden.", "", "§aKlik om te wisselen.")));
-            set(inv, 15, icon("EXPERIENCE_BOTTLE", 1, "§a§lSummon XP", List.of("§7Beschikbaar: §f" + xp + " XP", "", "§aKlik om XP op te halen.")));
-            set(inv, 22, icon("ANVIL", 1, "§d§lSpawner Upgrades", List.of(
-                    "§7Opslagupgrade: §f" + intValue(key + ".capacity-level", 0),
-                    "§7Snelheidsupgrade: §f" + intValue(key + ".speed-level", 0), "", "§aKlik om upgrades te bekijken.")));
+            set(
+                    inv,
+                    11,
+                    icon(
+                            "CHEST",
+                            1,
+                            "§e§lSpawner Items",
+                            List.of(
+                                    "§7Opgeslagen: §f" + items,
+                                    "§7Spawnerstapel: §f" + count,
+                                    "§7XP: §f" + xp,
+                                    "",
+                                    "§aOpen itemopslag.")));
+            set(
+                    inv,
+                    13,
+                    icon(
+                            enabled ? "SPAWNER" : "BARRIER",
+                            1,
+                            "§6§lSpawn Mob: " + (enabled ? "§aAAN" : "§cUIT"),
+                            List.of(
+                                    "§7Dit zet alleen mob-spawns aan of uit.",
+                                    "§7Items en XP blijven geproduceerd worden.",
+                                    "",
+                                    "§aKlik om te wisselen.")));
+            set(
+                    inv,
+                    15,
+                    icon(
+                            "EXPERIENCE_BOTTLE",
+                            1,
+                            "§a§lSummon XP",
+                            List.of("§7Beschikbaar: §f" + xp + " XP", "", "§aKlik om XP op te halen.")));
+            set(
+                    inv,
+                    22,
+                    icon(
+                            "ANVIL",
+                            1,
+                            "§d§lSpawner Upgrades",
+                            List.of(
+                                    "§7Opslagupgrade: §f" + intValue(key + ".capacity-level", 0),
+                                    "§7Snelheidsupgrade: §f" + intValue(key + ".speed-level", 0),
+                                    "",
+                                    "§aKlik om upgrades te bekijken.")));
             int trustedCount = spawnerTrustedIds(key).size();
-            set(inv, 18, icon("PLAYER_HEAD", 1, "§b§lTrust Management", List.of(
-                    "§7Beheer wie deze spawner mag openen.", "§7Trusted spelers: §f" + trustedCount, "",
-                    "§aKlik om spelers te trusten of te untrusten.")));
+            set(
+                    inv,
+                    18,
+                    icon(
+                            "PLAYER_HEAD",
+                            1,
+                            "§b§lTrust Management",
+                            List.of(
+                                    "§7Beheer wie deze spawner mag openen.",
+                                    "§7Trusted spelers: §f" + trustedCount,
+                                    "",
+                                    "§aKlik om spelers te trusten of te untrusten.")));
             set(inv, 26, icon("BARRIER", 1, "§cSluiten", List.of("§7Menu sluiten.")));
             show(player, inv, new MenuSession(key, "main"));
-        } catch (Throwable error) { logger.log(Level.WARNING, "Spawner hoofdmenu", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Spawner hoofdmenu", root(error));
+        }
     }
 
     private void openItems(Object player, String key) {
@@ -2163,7 +2482,8 @@ public final class PlaceableGemSpawnerSystem {
             border(inv, "CYAN_STAINED_GLASS_PANE", "§b");
             List<String> itemKeys = new ArrayList<>();
             String prefix = key + ".item.";
-            for (String prop : data.stringPropertyNames()) if (prop.startsWith(prefix) && longValue(prop, 0) > 0) itemKeys.add(prop);
+            for (String prop : data.stringPropertyNames())
+                if (prop.startsWith(prefix) && longValue(prop, 0) > 0) itemKeys.add(prop);
             Collections.sort(itemKeys);
             int slot = 10;
             for (String prop : itemKeys) {
@@ -2171,17 +2491,44 @@ public final class PlaceableGemSpawnerSystem {
                 String material = prop.substring(prefix.length());
                 long amount = longValue(prop, 0);
                 double price = shopPrice(material);
-                set(inv, slot++, icon(material, (int) Math.min(64, amount), "§e" + pretty(material), List.of(
-                        "§7Opgeslagen: §f" + amount, "§7Shopprijs: §6$" + MONEY.format(price) + " per stuk",
-                        "§7Waarde: §6$" + MONEY.format(price * amount))));
+                set(
+                        inv,
+                        slot++,
+                        icon(
+                                material,
+                                (int) Math.min(64, amount),
+                                "§e" + pretty(material),
+                                List.of(
+                                        "§7Opgeslagen: §f" + amount,
+                                        "§7Shopprijs: §6$" + MONEY.format(price) + " per stuk",
+                                        "§7Waarde: §6$" + MONEY.format(price * amount))));
             }
             set(inv, 45, icon("ARROW", 1, "§7Terug", List.of("§7Terug naar spawner.")));
-            set(inv, 47, icon("GOLD_INGOT", 1, "§a§lSell All", List.of("§7Verkoop alle geprijsde opgeslagen drops.",
-                    "§7Shopprijzen: §6$" + MONEY.format(totalSellValue(key)), "", "§aItems zonder geldige prijs blijven opgeslagen.")));
+            set(
+                    inv,
+                    47,
+                    icon(
+                            "GOLD_INGOT",
+                            1,
+                            "§a§lSell All",
+                            List.of(
+                                    "§7Verkoop alle geprijsde opgeslagen drops.",
+                                    "§7Shopprijzen: §6$" + MONEY.format(totalSellValue(key)),
+                                    "",
+                                    "§aItems zonder geldige prijs blijven opgeslagen.")));
             set(inv, 49, icon("BARRIER", 1, "§cSluiten", List.of("§7Menu sluiten.")));
-            set(inv, 51, icon("CHEST_MINECART", 1, "§b§lGive All", List.of("§7Geef items aan jezelf.", "§7Wat niet past blijft opgeslagen.")));
+            set(
+                    inv,
+                    51,
+                    icon(
+                            "CHEST_MINECART",
+                            1,
+                            "§b§lGive All",
+                            List.of("§7Geef items aan jezelf.", "§7Wat niet past blijft opgeslagen.")));
             show(player, inv, new MenuSession(key, "items"));
-        } catch (Throwable error) { logger.log(Level.WARNING, "Spawner items menu", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Spawner items menu", root(error));
+        }
     }
 
     private void openUpgrades(Object player, String key) {
@@ -2192,17 +2539,42 @@ public final class PlaceableGemSpawnerSystem {
             int speedLevel = intValue(key + ".speed-level", 0);
             long capacityCost = upgradeCost("upgrades.capacity-base-gems", 500, capacityLevel);
             long speedCost = upgradeCost("upgrades.speed-base-gems", 1000, speedLevel);
-            long baseCapacity = numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "capacity").longValue();
-            int baseInterval = numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "intervalSec").intValue();
-            set(inv, 11, icon("CHEST", 1, "§e§lOpslagruimte +50%", List.of(
-                    "§7Niveau: §f" + capacityLevel + " / 10", "§7Huidige capaciteit: §f" + capacity(key),
-                    "§7Basis: §f" + baseCapacity, "§7Prijs: §d" + capacityCost + " Gems", "", "§aKlik om te kopen.")));
-            set(inv, 15, icon("CLOCK", 1, "§b§lSnellere productie", List.of(
-                    "§7Niveau: §f" + speedLevel + " / " + Math.max(0, baseInterval - 1),
-                    "§7Interval: §f" + interval(key) + " sec.", "§7Prijs: §d" + speedCost + " Gems", "", "§aKlik om te kopen.")));
+            long baseCapacity = numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "capacity")
+                    .longValue();
+            int baseInterval = numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "intervalSec")
+                    .intValue();
+            set(
+                    inv,
+                    11,
+                    icon(
+                            "CHEST",
+                            1,
+                            "§e§lOpslagruimte +50%",
+                            List.of(
+                                    "§7Niveau: §f" + capacityLevel + " / 10",
+                                    "§7Huidige capaciteit: §f" + capacity(key),
+                                    "§7Basis: §f" + baseCapacity,
+                                    "§7Prijs: §d" + capacityCost + " Gems",
+                                    "",
+                                    "§aKlik om te kopen.")));
+            set(
+                    inv,
+                    15,
+                    icon(
+                            "CLOCK",
+                            1,
+                            "§b§lSnellere productie",
+                            List.of(
+                                    "§7Niveau: §f" + speedLevel + " / " + Math.max(0, baseInterval - 1),
+                                    "§7Interval: §f" + interval(key) + " sec.",
+                                    "§7Prijs: §d" + speedCost + " Gems",
+                                    "",
+                                    "§aKlik om te kopen.")));
             set(inv, 22, icon("ARROW", 1, "§7Terug", List.of("§7Terug naar spawner.")));
             show(player, inv, new MenuSession(key, "upgrades"));
-        } catch (Throwable error) { logger.log(Level.WARNING, "Spawner upgrades menu", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Spawner upgrades menu", root(error));
+        }
     }
 
     /** 1x9 beheermenu met hoofden van online spelers; klik wisselt trust, slot 8 bladert verder. */
@@ -2216,8 +2588,8 @@ public final class PlaceableGemSpawnerSystem {
             Object players = call(type("org.bukkit.Bukkit"), "getOnlinePlayers");
             if (players instanceof Iterable<?> iterable)
                 for (Object candidate : iterable) if (candidate != null) online.add(candidate);
-            online.sort((left, right) -> String.valueOf(call(left, "getName"))
-                    .compareToIgnoreCase(String.valueOf(call(right, "getName"))));
+            online.sort((left, right) ->
+                    String.valueOf(call(left, "getName")).compareToIgnoreCase(String.valueOf(call(right, "getName"))));
             List<String> trusted = spawnerTrustedIds(key);
             List<Object> visible = new ArrayList<>();
             int from = page * 8;
@@ -2235,8 +2607,18 @@ public final class PlaceableGemSpawnerSystem {
                 lore.add(trustedAlready ? "§cKlik om te untrusten." : "§aKlik om te trusten.");
                 set(inv, i, playerHead(target, "§e§l" + name, lore));
             }
-            if (online.size() > from + 8) set(inv, 8, icon("ARROW", 1, "§b§lVolgende pagina", List.of(
-                    "§7Nog §f" + (online.size() - from - 8) + " §7spelers.", "", "§aKlik voor de volgende pagina.")));
+            if (online.size() > from + 8)
+                set(
+                        inv,
+                        8,
+                        icon(
+                                "ARROW",
+                                1,
+                                "§b§lVolgende pagina",
+                                List.of(
+                                        "§7Nog §f" + (online.size() - from - 8) + " §7spelers.",
+                                        "",
+                                        "§aKlik voor de volgende pagina.")));
             show(player, inv, new MenuSession(key, "trust", page, visible));
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Spawner trust menu", root(error));
@@ -2253,17 +2635,27 @@ public final class PlaceableGemSpawnerSystem {
             Object def = spawnerDef(mob);
             Object item = spawnerItem(mob);
             long price = gemPurchasePrice(def);
-            if (gems(player) < price) { send(player, "§cJe hebt niet genoeg Gems. Nodig: §d" + price + " Gems."); return; }
-            if (!takeGems(player, price)) { send(player, "§cDe aankoop kon niet worden verwerkt."); return; }
+            if (gems(player) < price) {
+                send(player, "§cJe hebt niet genoeg Gems. Nodig: §d" + price + " Gems.");
+                return;
+            }
+            if (!takeGems(player, price)) {
+                send(player, "§cDe aankoop kon niet worden verwerkt.");
+                return;
+            }
             try {
                 Map<?, ?> leftover = addItem(call(player, "getInventory"), item);
-                if (!leftover.isEmpty()) call(call(player, "getWorld"), "dropItemNaturally", call(player, "getLocation"), item);
+                if (!leftover.isEmpty())
+                    call(call(player, "getWorld"), "dropItemNaturally", call(player, "getLocation"), item);
             } catch (Throwable deliveryError) {
                 refundGems(player, price);
                 throw deliveryError;
             }
             send(player, "§aJe kocht een plaatsbare §f" + pretty(mob) + " Spawner §avoor §d" + price + " Gems.");
-        } catch (Throwable error) { logger.log(Level.WARNING, "GemShop spawner aankoop", root(error)); send(player, "§cAankoop mislukt; meld dit bij staff."); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "GemShop spawner aankoop", root(error));
+            send(player, "§cAankoop mislukt; meld dit bij staff.");
+        }
     }
 
     private void buyAutoSellChest(Object player) {
@@ -2276,13 +2668,18 @@ public final class PlaceableGemSpawnerSystem {
             send(player, "§cDe aankoop kon niet worden betaald.");
             return;
         }
-        Object chest = autoSellChestItem(1, "§6§lAuto Sell Chest", List.of(
-                "§7GemShop-item", "§7Verkoopt automatisch items uit deze chest.",
-                "§7Trust: §f/autosellchest trust <speler> §8(meerdere)",
-                "§7Teambank: §f/autosellchest team"));
+        Object chest = autoSellChestItem(
+                1,
+                "§6§lAuto Sell Chest",
+                List.of(
+                        "§7GemShop-item",
+                        "§7Verkoopt automatisch items uit deze chest.",
+                        "§7Trust: §f/autosellchest trust <speler> §8(meerdere)",
+                        "§7Teambank: §f/autosellchest team"));
         try {
             Map<?, ?> leftovers = addItem(call(player, "getInventory"), chest);
-            if (!leftovers.isEmpty()) call(call(player, "getWorld"), "dropItemNaturally", call(player, "getLocation"), chest);
+            if (!leftovers.isEmpty())
+                call(call(player, "getWorld"), "dropItemNaturally", call(player, "getLocation"), chest);
             send(player, "§aJe kocht een Auto Sell Chest voor §d200 Gems§a.");
         } catch (Throwable error) {
             refundGems(player, price);
@@ -2302,11 +2699,15 @@ public final class PlaceableGemSpawnerSystem {
             return;
         }
         try {
-            Object hopper = sellHopperItem(1, "§b§lSell Hopper", List.of(
-                    "§7GemShop-item", "§7Verkoopt automatisch items die in de hopper komen.",
-                    "§7Opbrengst gaat naar de plaatser, ook offline.",
-                    "§7Trust: §f/autosellhoppers trust <speler> §8(meerdere)",
-                    "§7Teambank: §f/autosellhoppers team"));
+            Object hopper = sellHopperItem(
+                    1,
+                    "§b§lSell Hopper",
+                    List.of(
+                            "§7GemShop-item",
+                            "§7Verkoopt automatisch items die in de hopper komen.",
+                            "§7Opbrengst gaat naar de plaatser, ook offline.",
+                            "§7Trust: §f/autosellhoppers trust <speler> §8(meerdere)",
+                            "§7Teambank: §f/autosellhoppers team"));
             Map<?, ?> leftovers = addItem(call(player, "getInventory"), hopper);
             dropLeftovers(player, leftovers);
             send(player, "§aJe kocht een Sell Hopper voor §d500 Gems§a.");
@@ -2325,7 +2726,9 @@ public final class PlaceableGemSpawnerSystem {
                 return;
             }
             if (countChunkSlots() >= MAX_ALWAYS_LOADED_REDSTONE_CHUNKS) {
-                send(player, "§cDe globale limiet van " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " geladen chunks is bereikt.");
+                send(
+                        player,
+                        "§cDe globale limiet van " + MAX_ALWAYS_LOADED_REDSTONE_CHUNKS + " geladen chunks is bereikt.");
                 return;
             }
             if (gems(player) < CHUNKLOADER_PRICE) {
@@ -2339,7 +2742,10 @@ public final class PlaceableGemSpawnerSystem {
             try {
                 Map<?, ?> leftovers = addItem(call(player, "getInventory"), chunkLoaderItem(1));
                 dropLeftovers(player, leftovers);
-                send(player, "§aJe kocht een §bChunk Loader §avoor §d" + CHUNKLOADER_PRICE + " Gems§a. Plaats hem in de chunk die je altijd geladen wilt houden.");
+                send(
+                        player,
+                        "§aJe kocht een §bChunk Loader §avoor §d" + CHUNKLOADER_PRICE
+                                + " Gems§a. Plaats hem in de chunk die je altijd geladen wilt houden.");
             } catch (Throwable deliveryError) {
                 refundGems(player, CHUNKLOADER_PRICE);
                 throw deliveryError;
@@ -2385,7 +2791,9 @@ public final class PlaceableGemSpawnerSystem {
         }
     }
 
-    private Object spawnerItem(String mob) throws Exception { return spawnerItem(mob, 1); }
+    private Object spawnerItem(String mob) throws Exception {
+        return spawnerItem(mob, 1);
+    }
 
     private Object spawnerItem(String mob, int amount) throws Exception {
         Object item = itemStack("SPAWNER", Math.max(1, Math.min(MAX_STACK, amount)));
@@ -2430,7 +2838,10 @@ public final class PlaceableGemSpawnerSystem {
         Object item = itemStack("WOODEN_PICKAXE", 1);
         Object meta = call(item, "getItemMeta");
         call(meta, "setDisplayName", "§c§lRedstone Farm Selector");
-        call(meta, "setLore", List.of("§7Linksklik op blok: hoek 1 en hoek 2", "§7Houdt chunks in het gebied geladen."));
+        call(
+                meta,
+                "setLore",
+                List.of("§7Linksklik op blok: hoek 1 en hoek 2", "§7Houdt chunks in het gebied geladen."));
         Object pdc = call(meta, "getPersistentDataContainer");
         call(pdc, "set", redstoneSelectionItemKey, stringType, "true");
         call(item, "setItemMeta", meta);
@@ -2444,7 +2855,9 @@ public final class PlaceableGemSpawnerSystem {
             Object pdc = call(meta, "getPersistentDataContainer");
             Object value = call(pdc, "get", redstoneSelectionItemKey, stringType);
             return "true".equalsIgnoreCase(String.valueOf(value));
-        } catch (Throwable ignored) { return false; }
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private boolean isAutoSellChestItem(Object item) {
@@ -2454,7 +2867,9 @@ public final class PlaceableGemSpawnerSystem {
             Object pdc = call(meta, "getPersistentDataContainer");
             Object value = call(pdc, "get", autoChestItemKey, stringType);
             return "true".equalsIgnoreCase(String.valueOf(value));
-        } catch (Throwable ignored) { return false; }
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private boolean isSellHopperItem(Object item) {
@@ -2464,7 +2879,9 @@ public final class PlaceableGemSpawnerSystem {
             Object pdc = call(meta, "getPersistentDataContainer");
             Object value = call(pdc, "get", sellHopperItemKey, stringType);
             return "true".equalsIgnoreCase(String.valueOf(value));
-        } catch (Throwable ignored) { return false; }
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private boolean isSpecialGemShopItem(Object item) {
@@ -2478,7 +2895,9 @@ public final class PlaceableGemSpawnerSystem {
             Object pdc = call(meta, "getPersistentDataContainer");
             Object value = call(pdc, "get", typeKey, stringType);
             return validMob(value == null ? null : String.valueOf(value)) ? norm(String.valueOf(value)) : null;
-        } catch (Throwable ignored) { return null; }
+        } catch (Throwable ignored) {
+            return null;
+        }
     }
 
     private void addSpawnerToStack(Object player, Object inventory, Object heldItem, String key, String mob) {
@@ -2507,17 +2926,27 @@ public final class PlaceableGemSpawnerSystem {
             dirty = true;
             if (!saveNow()) throw new IllegalStateException("Spawnerstapel kon niet worden opgeslagen.");
         } catch (Throwable error) {
-            if (previousValue == null) data.remove(property); else data.setProperty(property, previousValue);
+            if (previousValue == null) data.remove(property);
+            else data.setProperty(property, previousValue);
             dirty = true;
-            try { call(inventory, "setItemInMainHand", heldItem); }
-            catch (Throwable restoreError) { logger.log(Level.SEVERE, "Spawneritem kon niet worden teruggezet na stapelfout", root(restoreError)); }
+            try {
+                call(inventory, "setItemInMainHand", heldItem);
+            } catch (Throwable restoreError) {
+                logger.log(Level.SEVERE, "Spawneritem kon niet worden teruggezet na stapelfout", root(restoreError));
+            }
             logger.log(Level.WARNING, "Spawner stapelen mislukt", root(error));
             send(player, "§cSpawners stapelen is mislukt; je spawneritem is teruggezet.");
             return;
         }
-        send(player, "§a§f" + added + " §a" + pretty(mob) + " spawner(s) toegevoegd. Deze spawner bevat nu §f" + newCount + "§a spawners.");
+        send(
+                player,
+                "§a§f" + added + " §a" + pretty(mob) + " spawner(s) toegevoegd. Deze spawner bevat nu §f" + newCount
+                        + "§a spawners.");
         if (remainingAmount > 0)
-            send(player, "§eEr passen nog maar " + available + " spawner(s) bij; §f" + remainingAmount + "§e bleven in je hand.");
+            send(
+                    player,
+                    "§eEr passen nog maar " + available + " spawner(s) bij; §f" + remainingAmount
+                            + "§e bleven in je hand.");
     }
 
     private void setSpawnerEntity(Object state, String mob, boolean updateBlock) {
@@ -2526,23 +2955,34 @@ public final class PlaceableGemSpawnerSystem {
             Object entity = enumValue("org.bukkit.entity.EntityType", norm(mob).toUpperCase(Locale.ROOT));
             call(state, "setSpawnedType", entity);
             if (updateBlock) call(state, "update", true, false);
-        } catch (Throwable error) { logger.log(Level.WARNING, "Spawner type instellen", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "Spawner type instellen", root(error));
+        }
     }
 
     private void toggleMob(Object player, String key) {
         boolean enabled = !bool(key + ".enabled", true);
         data.setProperty(key + ".enabled", Boolean.toString(enabled));
         saveSoon();
-        send(player, "§aMob spawns staan nu " + (enabled ? "§aAAN" : "§cUIT") + "§a. Productie van items en XP loopt door.");
+        send(
+                player,
+                "§aMob spawns staan nu " + (enabled ? "§aAAN" : "§cUIT") + "§a. Productie van items en XP loopt door.");
         openMain(player, key);
     }
 
     private void summonXp(Object player, String key) {
         long stored = longValue(key + ".xp", 0);
-        if (stored <= 0) { send(player, "§7Deze spawner heeft geen opgeslagen XP."); return; }
+        if (stored <= 0) {
+            send(player, "§7Deze spawner heeft geen opgeslagen XP.");
+            return;
+        }
         int give = (int) Math.min(Integer.MAX_VALUE, stored);
         data.setProperty(key + ".xp", Long.toString(stored - give));
-        if (!saveNow()) { data.setProperty(key + ".xp", Long.toString(stored)); send(player, "§cXP kon niet veilig worden opgehaald."); return; }
+        if (!saveNow()) {
+            data.setProperty(key + ".xp", Long.toString(stored));
+            send(player, "§cXP kon niet veilig worden opgehaald.");
+            return;
+        }
         call(player, "giveExp", give);
         send(player, "§aJe hebt §f" + give + " XP §aopgehaald.");
         openMain(player, key);
@@ -2566,24 +3006,38 @@ public final class PlaceableGemSpawnerSystem {
                     delivered.put(mat, inserted);
                     givenTypes++;
                 }
-            } catch (Throwable error) { logger.log(Level.WARNING, "Give All " + mat, root(error)); }
+            } catch (Throwable error) {
+                logger.log(Level.WARNING, "Give All " + mat, root(error));
+            }
         }
         if (!delivered.isEmpty() && !saveNow()) {
             boolean rolledBack = true;
             for (Map.Entry<String, Long> entry : delivered.entrySet()) {
                 try {
-                    Map<?, ?> leftover = removeItem(inv, itemStack(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, entry.getValue())));
+                    Map<?, ?> leftover = removeItem(
+                            inv, itemStack(entry.getKey(), (int) Math.min(Integer.MAX_VALUE, entry.getValue())));
                     long removed = entry.getValue() - leftoverAmount(leftover);
                     setCount(key, entry.getKey(), longValue(key + ".item." + entry.getKey(), 0) + removed);
                     if (removed != entry.getValue()) rolledBack = false;
-                } catch (Throwable error) { rolledBack = false; logger.log(Level.SEVERE, "Give All rollback failed", root(error)); }
+                } catch (Throwable error) {
+                    rolledBack = false;
+                    logger.log(Level.SEVERE, "Give All rollback failed", root(error));
+                }
             }
             if (!saveNow()) rolledBack = false;
-            send(player, rolledBack ? "§cOpslag mislukte; de uitgifte is teruggedraaid." : "§cOpslagfout bij Give All. Neem contact op met staff.");
+            send(
+                    player,
+                    rolledBack
+                            ? "§cOpslag mislukte; de uitgifte is teruggedraaid."
+                            : "§cOpslagfout bij Give All. Neem contact op met staff.");
             openItems(player, key);
             return;
         }
-        send(player, givenTypes == 0 ? "§7Je inventaris is vol of er zijn geen items opgeslagen." : "§aItems zijn aan je inventaris gegeven; wat niet paste blijft in de spawner.");
+        send(
+                player,
+                givenTypes == 0
+                        ? "§7Je inventaris is vol of er zijn geen items opgeslagen."
+                        : "§aItems zijn aan je inventaris gegeven; wat niet paste blijft in de spawner.");
         openItems(player, key);
     }
 
@@ -2612,11 +3066,16 @@ public final class PlaceableGemSpawnerSystem {
                 return;
             }
             boolean paid;
-            try { paid = deposit(player, total); }
-            catch (Throwable paymentError) { paid = false; logger.log(Level.WARNING, "Spawner Sell All payment failed", root(paymentError)); }
+            try {
+                paid = deposit(player, total);
+            } catch (Throwable paymentError) {
+                paid = false;
+                logger.log(Level.WARNING, "Spawner Sell All payment failed", root(paymentError));
+            }
             if (!paid) {
                 for (Map.Entry<String, Long> entry : take.entrySet()) setCount(key, entry.getKey(), entry.getValue());
-                if (!saveNow()) logger.severe("Spawner Sell All failed to restore saved items. Automatic save will retry.");
+                if (!saveNow())
+                    logger.severe("Spawner Sell All failed to restore saved items. Automatic save will retry.");
                 send(player, "§cDe betaling via de economie mislukte; je items zijn teruggezet.");
                 openItems(player, key);
                 return;
@@ -2628,21 +3087,36 @@ public final class PlaceableGemSpawnerSystem {
 
     private void upgradeCapacity(Object player, String key) {
         int level = intValue(key + ".capacity-level", 0);
-        if (level >= 10) { send(player, "§7De opslagupgrade heeft het maximum bereikt."); return; }
+        if (level >= 10) {
+            send(player, "§7De opslagupgrade heeft het maximum bereikt.");
+            return;
+        }
         purchaseUpgrade(player, key, "capacity", level, "upgrades.capacity-base-gems", 500);
     }
 
     private void upgradeSpeed(Object player, String key) {
         int level = intValue(key + ".speed-level", 0);
-        int base = Math.max(1, numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "intervalSec").intValue());
-        if (level >= base - 1) { send(player, "§7De productie is al op het snelste niveau."); return; }
+        int base = Math.max(
+                1,
+                numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "intervalSec")
+                        .intValue());
+        if (level >= base - 1) {
+            send(player, "§7De productie is al op het snelste niveau.");
+            return;
+        }
         purchaseUpgrade(player, key, "speed", level, "upgrades.speed-base-gems", 1000);
     }
 
     private void purchaseUpgrade(Object player, String key, String kind, int level, String config, long fallback) {
         long price = upgradeCost(config, fallback, level);
-        if (gems(player) < price) { send(player, "§cJe hebt niet genoeg Gems. Nodig: §d" + price + " Gems."); return; }
-        if (!takeGems(player, price)) { send(player, "§cDe upgrade kon niet worden betaald."); return; }
+        if (gems(player) < price) {
+            send(player, "§cJe hebt niet genoeg Gems. Nodig: §d" + price + " Gems.");
+            return;
+        }
+        if (!takeGems(player, price)) {
+            send(player, "§cDe upgrade kon niet worden betaald.");
+            return;
+        }
         data.setProperty(key + "." + kind + "-level", Integer.toString(level + 1));
         dirty = true;
         if (!saveNow()) {
@@ -2665,8 +3139,11 @@ public final class PlaceableGemSpawnerSystem {
             for (int i = 0; i < chestBatch; i++) {
                 if (autoChestCursor >= chestCount) autoChestCursor = 0;
                 String chestKey = autoChestIndex.get(autoChestCursor++);
-                try { processAutoSellChest(chestKey); }
-                catch (Throwable error) { logger.log(Level.WARNING, "Auto Sell Chest tick", root(error)); }
+                try {
+                    processAutoSellChest(chestKey);
+                } catch (Throwable error) {
+                    logger.log(Level.WARNING, "Auto Sell Chest tick", root(error));
+                }
             }
             if (autoChestIndexDirty) refreshAutoChestIndex();
             if (sellHopperIndexDirty) refreshSellHopperIndex();
@@ -2675,24 +3152,35 @@ public final class PlaceableGemSpawnerSystem {
             for (int i = 0; i < hopperBatch; i++) {
                 if (sellHopperCursor >= hopperCount) sellHopperCursor = 0;
                 String hopperKey = sellHopperIndex.get(sellHopperCursor++);
-                try { processSellHopper(hopperKey); }
-                catch (Throwable error) { logger.log(Level.WARNING, "Sell Hopper tick", root(error)); }
+                try {
+                    processSellHopper(hopperKey);
+                } catch (Throwable error) {
+                    logger.log(Level.WARNING, "Sell Hopper tick", root(error));
+                }
             }
             if (sellHopperIndexDirty) refreshSellHopperIndex();
             if (locationIndexDirty) refreshLocationIndex();
             int count = locationIndex.size();
-            if (count == 0) { flushIfDue(); return; }
+            if (count == 0) {
+                flushIfDue();
+                return;
+            }
             int batch = Math.min(24, count);
             long now = System.currentTimeMillis();
             for (int i = 0; i < batch; i++) {
                 if (cursor >= count) cursor = 0;
                 String key = locationIndex.get(cursor++);
-                try { updateSpawner(key, now); }
-                catch (Throwable error) { logger.log(Level.WARNING, "Spawner tick", root(error)); }
+                try {
+                    updateSpawner(key, now);
+                } catch (Throwable error) {
+                    logger.log(Level.WARNING, "Spawner tick", root(error));
+                }
             }
             if (locationIndexDirty) refreshLocationIndex();
             flushIfDue();
-        } catch (Throwable error) { logger.log(Level.WARNING, "GemShop spawner tick", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.WARNING, "GemShop spawner tick", root(error));
+        }
     }
 
     private void updateSpawner(String key, long now) throws Exception {
@@ -2726,18 +3214,19 @@ public final class PlaceableGemSpawnerSystem {
         long cap = capacity(key);
         long stored = storedTotal(key);
         Object drops = field(def, "drops");
-        if (drops instanceof Iterable<?> list) for (int unit = 0; unit < stackCount(key) && stored < cap; unit++) {
-            for (Object drop : list) {
-                if (stored >= cap) break;
-                String material = String.valueOf(field(drop, "material"));
-                int amount = ((Number) field(drop, "amount")).intValue();
-                double chance = ((Number) field(drop, "chance")).doubleValue();
-                if (RANDOM.nextDouble() >= chance || amount <= 0) continue;
-                long add = Math.min(amount, cap - stored);
-                setCount(key, material, longValue(key + ".item." + material, 0) + add);
-                stored += add;
+        if (drops instanceof Iterable<?> list)
+            for (int unit = 0; unit < stackCount(key) && stored < cap; unit++) {
+                for (Object drop : list) {
+                    if (stored >= cap) break;
+                    String material = String.valueOf(field(drop, "material"));
+                    int amount = ((Number) field(drop, "amount")).intValue();
+                    double chance = ((Number) field(drop, "chance")).doubleValue();
+                    if (RANDOM.nextDouble() >= chance || amount <= 0) continue;
+                    long add = Math.min(amount, cap - stored);
+                    setCount(key, material, longValue(key + ".item." + material, 0) + add);
+                    stored += add;
+                }
             }
-        }
         long xpCapPerSpawner = Math.max(0, Math.min(1_000_000, configLong(norm(mob) + ".xp-capacity", 100_000)));
         long xpCap = xpCapPerSpawner * stackCount(key);
         long xp = longValue(key + ".xp", 0);
@@ -2770,25 +3259,30 @@ public final class PlaceableGemSpawnerSystem {
                 }
             }
             if (changed) saveSoon();
-        } catch (Throwable error) { logger.log(Level.FINE, "Spawner hopper transfer", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.FINE, "Spawner hopper transfer", root(error));
+        }
     }
 
     private boolean destroySpawner(Object block, String key, Object loc, boolean setAir) {
         Map<String, String> snapshot = new HashMap<>();
         String prefix = key + ".";
-        for (String property : data.stringPropertyNames()) if (property.startsWith(prefix))
-            snapshot.put(property.substring(prefix.length()), data.getProperty(property));
+        for (String property : data.stringPropertyNames())
+            if (property.startsWith(prefix))
+                snapshot.put(property.substring(prefix.length()), data.getProperty(property));
         String mob = snapshot.getOrDefault("type", "zombie");
         int stackCount = (int) Math.max(1, Math.min(MAX_SPAWNER_STACK, parseLong(snapshot.get("stack-count"), 1)));
         long xp = parseLong(snapshot.get("xp"), 0);
         Map<String, Long> stacks = new HashMap<>();
-        for (Map.Entry<String, String> entry : snapshot.entrySet()) if (entry.getKey().startsWith("item.")) {
-            long count = parseLong(entry.getValue(), 0);
-            if (count > 0) stacks.put(entry.getKey().substring("item.".length()), count);
-        }
+        for (Map.Entry<String, String> entry : snapshot.entrySet())
+            if (entry.getKey().startsWith("item.")) {
+                long count = parseLong(entry.getValue(), 0);
+                if (count > 0) stacks.put(entry.getKey().substring("item.".length()), count);
+            }
         removeData(key);
         if (!saveNow()) {
-            for (Map.Entry<String, String> entry : snapshot.entrySet()) data.setProperty(prefix + entry.getKey(), entry.getValue());
+            for (Map.Entry<String, String> entry : snapshot.entrySet())
+                data.setProperty(prefix + entry.getKey(), entry.getValue());
             locations.add(key);
             rebuildItemCache(key);
             locationIndexDirty = true;
@@ -2799,14 +3293,22 @@ public final class PlaceableGemSpawnerSystem {
         try {
             ejectSnapshot(loc, mob, stacks, xp, stackCount);
         } catch (Throwable error) {
-            logger.log(Level.SEVERE, "Spawner data was saved for removal, but some drops could not be created at " + key, root(error));
+            logger.log(
+                    Level.SEVERE,
+                    "Spawner data was saved for removal, but some drops could not be created at " + key,
+                    root(error));
         }
-        if (setAir) try { call(block, "setType", enumValue("org.bukkit.Material", "AIR")); }
-        catch (Throwable error) { logger.log(Level.WARNING, "Spawner block could not be cleared", root(error)); }
+        if (setAir)
+            try {
+                call(block, "setType", enumValue("org.bukkit.Material", "AIR"));
+            } catch (Throwable error) {
+                logger.log(Level.WARNING, "Spawner block could not be cleared", root(error));
+            }
         return true;
     }
 
-    private void ejectSnapshot(Object loc, String mob, Map<String, Long> stacks, long xp, int spawnerCount) throws Exception {
+    private void ejectSnapshot(Object loc, String mob, Map<String, Long> stacks, long xp, int spawnerCount)
+            throws Exception {
         Object world = call(loc, "getWorld");
         while (spawnerCount > 0) {
             int amount = Math.min(MAX_STACK, spawnerCount);
@@ -2831,7 +3333,8 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private void removeData(String key) {
-        for (String prop : new ArrayList<>(data.stringPropertyNames())) if (prop.equals(key + ".type") || prop.startsWith(key + ".")) data.remove(prop);
+        for (String prop : new ArrayList<>(data.stringPropertyNames()))
+            if (prop.equals(key + ".type") || prop.startsWith(key + ".")) data.remove(prop);
         locations.remove(key);
         itemCache.remove(key);
         locationIndexDirty = true;
@@ -2934,10 +3437,12 @@ public final class PlaceableGemSpawnerSystem {
             if (pending == null) {
                 if (pendingDispenses.size() >= MAX_PENDING_DISPENSE_DEVICES) return;
                 Object world = call(blockLocation, "getWorld");
-                pending = new PendingDispense(String.valueOf(call(world, "getName")),
+                pending = new PendingDispense(
+                        String.valueOf(call(world, "getName")),
                         ((Number) call(blockLocation, "getBlockX")).intValue(),
                         ((Number) call(blockLocation, "getBlockY")).intValue(),
-                        ((Number) call(blockLocation, "getBlockZ")).intValue(), material,
+                        ((Number) call(blockLocation, "getBlockZ")).intValue(),
+                        material,
                         MAX_PENDING_BOOSTS_PER_DEVICE);
                 pendingDispenses.put(id, pending);
             } else {
@@ -2952,7 +3457,8 @@ public final class PlaceableGemSpawnerSystem {
     private void tickAcceleratedDispensers() {
         int budget = MAX_DISPENSE_BOOSTS_PER_TICK;
         while (budget > 0 && !pendingDispenses.isEmpty()) {
-            Map.Entry<String, PendingDispense> entry = pendingDispenses.entrySet().iterator().next();
+            Map.Entry<String, PendingDispense> entry =
+                    pendingDispenses.entrySet().iterator().next();
             String id = entry.getKey();
             PendingDispense pending = entry.getValue();
             pendingDispenses.remove(id);
@@ -2981,32 +3487,44 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private boolean hasPermission(Object p, String perm) {
-        try { return (Boolean) call(p, "hasPermission", perm); }
-        catch (Throwable ignored) { return false; }
+        try {
+            return (Boolean) call(p, "hasPermission", perm);
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private String key(Object location) {
         try {
-            String raw = call(call(location, "getWorld"), "getName") + "|" + call(location, "getBlockX") + "|" +
-                    call(location, "getBlockY") + "|" + call(location, "getBlockZ");
-            return PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-        } catch (Throwable error) { throw new IllegalStateException(error); }
+            String raw = call(call(location, "getWorld"), "getName") + "|" + call(location, "getBlockX") + "|"
+                    + call(location, "getBlockY") + "|" + call(location, "getBlockZ");
+            return PREFIX
+                    + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private String autoChestKey(Object location) {
         try {
-            String raw = call(call(location, "getWorld"), "getName") + "|" + call(location, "getBlockX") + "|" +
-                    call(location, "getBlockY") + "|" + call(location, "getBlockZ");
-            return AUTO_CHEST_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-        } catch (Throwable error) { throw new IllegalStateException(error); }
+            String raw = call(call(location, "getWorld"), "getName") + "|" + call(location, "getBlockX") + "|"
+                    + call(location, "getBlockY") + "|" + call(location, "getBlockZ");
+            return AUTO_CHEST_PREFIX
+                    + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private String sellHopperKey(Object location) {
         try {
-            String raw = call(call(location, "getWorld"), "getName") + "|" + call(location, "getBlockX") + "|" +
-                    call(location, "getBlockY") + "|" + call(location, "getBlockZ");
-            return SELL_HOPPER_PREFIX + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
-        } catch (Throwable error) { throw new IllegalStateException(error); }
+            String raw = call(call(location, "getWorld"), "getName") + "|" + call(location, "getBlockX") + "|"
+                    + call(location, "getBlockY") + "|" + call(location, "getBlockZ");
+            return SELL_HOPPER_PREFIX
+                    + Base64.getUrlEncoder().withoutPadding().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
+        } catch (Throwable error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private void removeAutoChestData(String chestKey) {
@@ -3021,13 +3539,15 @@ public final class PlaceableGemSpawnerSystem {
     private Map<String, String> snapshotAutoChestData(String chestKey) {
         Map<String, String> snapshot = new HashMap<>();
         String prefix = chestKey + ".";
-        for (String property : sellChestData.stringPropertyNames()) if (property.equals(chestKey + ".owner") || property.startsWith(prefix))
-            snapshot.put(property, sellChestData.getProperty(property));
+        for (String property : sellChestData.stringPropertyNames())
+            if (property.equals(chestKey + ".owner") || property.startsWith(prefix))
+                snapshot.put(property, sellChestData.getProperty(property));
         return snapshot;
     }
 
     private void restoreAutoChestData(String chestKey, Map<String, String> snapshot) {
-        for (Map.Entry<String, String> entry : snapshot.entrySet()) sellChestData.setProperty(entry.getKey(), entry.getValue());
+        for (Map.Entry<String, String> entry : snapshot.entrySet())
+            sellChestData.setProperty(entry.getKey(), entry.getValue());
         autoChestLocations.add(chestKey);
         autoChestIndexDirty = true;
         sellChestDirty = true;
@@ -3065,17 +3585,23 @@ public final class PlaceableGemSpawnerSystem {
         if (parts.length != 4) return null;
         Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
         if (world == null) return null;
-        return construct(type("org.bukkit.Location"), world, (double) Integer.parseInt(parts[1]),
-                (double) Integer.parseInt(parts[2]), (double) Integer.parseInt(parts[3]));
+        return construct(
+                type("org.bukkit.Location"),
+                world,
+                (double) Integer.parseInt(parts[1]),
+                (double) Integer.parseInt(parts[2]),
+                (double) Integer.parseInt(parts[3]));
     }
 
-    private String uuid(Object player) { return String.valueOf(call(call(player, "getUniqueId"), "toString")); }
+    private String uuid(Object player) {
+        return String.valueOf(call(call(player, "getUniqueId"), "toString"));
+    }
 
     private List<String> itemProperties(String key) {
         List<String> found = new ArrayList<>();
         Map<String, Long> stored = itemCache.getOrDefault(key, Map.of());
-        for (Map.Entry<String, Long> entry : stored.entrySet()) if (entry.getValue() > 0)
-            found.add(key + ".item." + entry.getKey());
+        for (Map.Entry<String, Long> entry : stored.entrySet())
+            if (entry.getValue() > 0) found.add(key + ".item." + entry.getKey());
         return found;
     }
 
@@ -3111,20 +3637,27 @@ public final class PlaceableGemSpawnerSystem {
     private void rebuildItemCache(String key) {
         Map<String, Long> stored = new HashMap<>();
         String prefix = key + ".item.";
-        for (String property : data.stringPropertyNames()) if (property.startsWith(prefix)) {
-            long amount = parseLong(data.getProperty(property), 0);
-            if (amount > 0) stored.put(property.substring(prefix.length()).toUpperCase(Locale.ROOT), amount);
-        }
-        if (stored.isEmpty()) itemCache.remove(key); else itemCache.put(key, stored);
+        for (String property : data.stringPropertyNames())
+            if (property.startsWith(prefix)) {
+                long amount = parseLong(data.getProperty(property), 0);
+                if (amount > 0) stored.put(property.substring(prefix.length()).toUpperCase(Locale.ROOT), amount);
+            }
+        if (stored.isEmpty()) itemCache.remove(key);
+        else itemCache.put(key, stored);
     }
 
     private long capacity(String key) {
         try {
-            long base = Math.max(1, numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "capacity").longValue());
+            long base = Math.max(
+                    1,
+                    numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "capacity")
+                            .longValue());
             int level = Math.max(0, Math.min(10, intValue(key + ".capacity-level", 0)));
             long increase = Math.multiplyExact(base / 2, level);
             return Math.multiplyExact(Math.addExact(base, increase), stackCount(key));
-        } catch (Throwable ignored) { return 10000; }
+        } catch (Throwable ignored) {
+            return 10000;
+        }
     }
 
     private int stackCount(String key) {
@@ -3134,10 +3667,15 @@ public final class PlaceableGemSpawnerSystem {
 
     private int interval(String key) {
         try {
-            int base = Math.max(1, numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "intervalSec").intValue());
+            int base = Math.max(
+                    1,
+                    numberField(spawnerDef(data.getProperty(key + ".type", "zombie")), "intervalSec")
+                            .intValue());
             int level = Math.max(0, intValue(key + ".speed-level", 0));
             return Math.max(1, base - level);
-        } catch (Throwable ignored) { return 10; }
+        } catch (Throwable ignored) {
+            return 10;
+        }
     }
 
     private long upgradeCost(String key, long fallback, int level) {
@@ -3145,11 +3683,16 @@ public final class PlaceableGemSpawnerSystem {
         try {
             Properties config = (Properties) field(type(RELEASE), "spawnerCfg");
             base = Math.max(1, Long.parseLong(config.getProperty(key, Long.toString(fallback))));
-        } catch (Throwable ignored) { base = fallback; }
+        } catch (Throwable ignored) {
+            base = fallback;
+        }
         long multiplier = Math.max(1, level + 1);
         long price;
-        try { price = Math.multiplyExact(base, multiplier); }
-        catch (ArithmeticException ignored) { price = Long.MAX_VALUE; }
+        try {
+            price = Math.multiplyExact(base, multiplier);
+        } catch (ArithmeticException ignored) {
+            price = Long.MAX_VALUE;
+        }
         return Math.max(1, price / 2 + price % 2);
     }
 
@@ -3161,33 +3704,40 @@ public final class PlaceableGemSpawnerSystem {
         defaults.put("upgrades.speed-base-gems", "1000");
         for (String mob : List.of("zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton"))
             defaults.put(mob + ".xp-capacity", "100000");
-        for (Map.Entry<String, String> entry : defaults.entrySet()) if (!config.containsKey(entry.getKey())) {
-            config.setProperty(entry.getKey(), entry.getValue());
-            changed = true;
-        }
-        if (changed) staticHelper("saveProps", field(type(RELEASE), "spawnerCfgFile"), config,
-                "OnzeSMP spawner settings; Gem prices and drop sell prices are separate");
+        for (Map.Entry<String, String> entry : defaults.entrySet())
+            if (!config.containsKey(entry.getKey())) {
+                config.setProperty(entry.getKey(), entry.getValue());
+                changed = true;
+            }
+        if (changed)
+            staticHelper(
+                    "saveProps",
+                    field(type(RELEASE), "spawnerCfgFile"),
+                    config,
+                    "OnzeSMP spawner settings; Gem prices and drop sell prices are separate");
     }
 
     private void ensureMobDropSellPrices() {
         String[][] prices = {
-                {"ROTTEN_FLESH", "35", "45", "56"},
-                {"STRING", "70", "90", "112"},
-                {"SPIDER_EYE", "95", "120", "152"},
-                {"GUNPOWDER", "110", "140", "176"},
-                {"IRON_INGOT", "100", "125", "160"},
-                {"POPPY", "30", "40", "48"},
-                {"BREEZE_ROD", "180", "225", "288"},
-                {"WIND_CHARGE", "100", "125", "160"},
-                {"BONE", "95", "120", "152"},
-                {"ARROW", "80", "100", "128"}
+            {"ROTTEN_FLESH", "35", "45", "56"},
+            {"STRING", "70", "90", "112"},
+            {"SPIDER_EYE", "95", "120", "152"},
+            {"GUNPOWDER", "110", "140", "176"},
+            {"IRON_INGOT", "100", "125", "160"},
+            {"POPPY", "30", "40", "48"},
+            {"BREEZE_ROD", "180", "225", "288"},
+            {"WIND_CHARGE", "100", "125", "160"},
+            {"BONE", "95", "120", "152"},
+            {"ARROW", "80", "100", "128"}
         };
         try {
             Properties sellPrices = (Properties) field(type(RELEASE), "sellCfg");
             boolean changed = false;
             for (String[] price : prices) {
                 String current = sellPrices.getProperty(price[0]);
-                if (current == null || current.trim().equals(price[1]) || current.trim().equals(price[2])
+                if (current == null
+                        || current.trim().equals(price[1])
+                        || current.trim().equals(price[2])
                         || current.trim().equals(price[3])) {
                     if (!price[3].equals(current)) {
                         sellPrices.setProperty(price[0], price[3]);
@@ -3195,8 +3745,12 @@ public final class PlaceableGemSpawnerSystem {
                     }
                 }
             }
-            if (changed) staticHelper("saveProps", field(type(RELEASE), "sellCfgFile"), sellPrices,
-                    "OnzeSMP sell prices; mob drops increased by 60 percent");
+            if (changed)
+                staticHelper(
+                        "saveProps",
+                        field(type(RELEASE), "sellCfgFile"),
+                        sellPrices,
+                        "OnzeSMP sell prices; mob drops increased by 60 percent");
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Mob drop verkoopprijzen konden niet worden bijgewerkt", root(error));
         }
@@ -3206,12 +3760,17 @@ public final class PlaceableGemSpawnerSystem {
         try {
             Properties config = (Properties) field(type(RELEASE), "spawnerCfg");
             return Long.parseLong(config.getProperty(key, Long.toString(fallback)));
-        } catch (Throwable ignored) { return fallback; }
+        } catch (Throwable ignored) {
+            return fallback;
+        }
     }
 
     private void refundGems(Object player, long amount) {
-        try { staticHelper("addGems", player, amount); }
-        catch (Throwable error) { logger.log(Level.SEVERE, "Gem refund failed", root(error)); }
+        try {
+            staticHelper("addGems", player, amount);
+        } catch (Throwable error) {
+            logger.log(Level.SEVERE, "Gem refund failed", root(error));
+        }
     }
 
     private void refreshLocationIndex() {
@@ -3282,14 +3841,20 @@ public final class PlaceableGemSpawnerSystem {
                 removeAutoSellStackAmount(inventory, sale.getKey(), sale.getValue());
             saveSellChestSoon();
             if (teamId != null) {
-                notifyAutoSell(teamMemberIds(teamId), "§bSell Hopper: §f" + itemCount
-                        + " items verkocht §8| §b+$" + MONEY.format(total) + " naar teambank §7(" + teamDisplayName(teamId) + ")");
-            } else for (Map.Entry<String, Double> share : shares.entrySet()) {
-                double earnings = recordAutoEarnings(share.getKey(), share.getValue());
-                Object online = call(type("org.bukkit.Bukkit"), "getPlayer", UUID.fromString(share.getKey()));
-                if (online != null && shouldNotifyAutoSell(online)) actionBar(online, "§bSell Hopper: §f" + itemCount + " items verkocht §8| §a+$"
-                        + MONEY.format(share.getValue()) + " §7| totaal: §f$" + MONEY.format(earnings));
-            }
+                notifyAutoSell(
+                        teamMemberIds(teamId),
+                        "§bSell Hopper: §f" + itemCount + " items verkocht §8| §b+$" + MONEY.format(total)
+                                + " naar teambank §7(" + teamDisplayName(teamId) + ")");
+            } else
+                for (Map.Entry<String, Double> share : shares.entrySet()) {
+                    double earnings = recordAutoEarnings(share.getKey(), share.getValue());
+                    Object online = call(type("org.bukkit.Bukkit"), "getPlayer", UUID.fromString(share.getKey()));
+                    if (online != null && shouldNotifyAutoSell(online))
+                        actionBar(
+                                online,
+                                "§bSell Hopper: §f" + itemCount + " items verkocht §8| §a+$"
+                                        + MONEY.format(share.getValue()) + " §7| totaal: §f$" + MONEY.format(earnings));
+                }
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Items verkopen uit Sell Hopper " + hopperKey, root(error));
         }
@@ -3344,14 +3909,20 @@ public final class PlaceableGemSpawnerSystem {
                 removeAutoSellStackAmount(inventory, sale.getKey(), sale.getValue());
             saveSellChestSoon();
             if (teamId != null) {
-                notifyAutoSell(teamMemberIds(teamId), "§aAuto Sell Chest: §f" + itemCount
-                        + " items verkocht §8| §b+$" + MONEY.format(total) + " naar teambank §7(" + teamDisplayName(teamId) + ")");
-            } else for (Map.Entry<String, Double> share : shares.entrySet()) {
-                double earnings = recordAutoEarnings(share.getKey(), share.getValue());
-                Object online = call(type("org.bukkit.Bukkit"), "getPlayer", UUID.fromString(share.getKey()));
-                if (online != null && shouldNotifyAutoSell(online)) actionBar(online, "§aAuto Sell Chest: §f" + itemCount + " items verkocht §8| §a+$"
-                        + MONEY.format(share.getValue()) + " §7| totaal: §f$" + MONEY.format(earnings));
-            }
+                notifyAutoSell(
+                        teamMemberIds(teamId),
+                        "§aAuto Sell Chest: §f" + itemCount + " items verkocht §8| §b+$" + MONEY.format(total)
+                                + " naar teambank §7(" + teamDisplayName(teamId) + ")");
+            } else
+                for (Map.Entry<String, Double> share : shares.entrySet()) {
+                    double earnings = recordAutoEarnings(share.getKey(), share.getValue());
+                    Object online = call(type("org.bukkit.Bukkit"), "getPlayer", UUID.fromString(share.getKey()));
+                    if (online != null && shouldNotifyAutoSell(online))
+                        actionBar(
+                                online,
+                                "§aAuto Sell Chest: §f" + itemCount + " items verkocht §8| §a+$"
+                                        + MONEY.format(share.getValue()) + " §7| totaal: §f$" + MONEY.format(earnings));
+                }
         } catch (Throwable error) {
             logger.log(Level.WARNING, "Items verkopen uit Auto Sell Chest " + chestKey, root(error));
         }
@@ -3405,44 +3976,67 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private void notifyAutoSell(List<String> ids, String message) {
-        for (String id : ids) try {
-            Object online = call(type("org.bukkit.Bukkit"), "getPlayer", UUID.fromString(id));
-            if (online != null && shouldNotifyAutoSell(online)) actionBar(online, message);
-        } catch (Throwable ignored) { }
+        for (String id : ids)
+            try {
+                Object online = call(type("org.bukkit.Bukkit"), "getPlayer", UUID.fromString(id));
+                if (online != null && shouldNotifyAutoSell(online)) actionBar(online, message);
+            } catch (Throwable ignored) {
+            }
     }
 
     private Object offlinePlayer(String id) {
-        try { return call(type("org.bukkit.Bukkit"), "getOfflinePlayer", UUID.fromString(id)); }
-        catch (Throwable error) { return null; }
+        try {
+            return call(type("org.bukkit.Bukkit"), "getOfflinePlayer", UUID.fromString(id));
+        } catch (Throwable error) {
+            return null;
+        }
     }
 
     private boolean withdrawOffline(Object player, double amount) {
-        try { return Boolean.TRUE.equals(call(field(type(RELEASE), "economy"), "withdraw", player, amount)); }
-        catch (Throwable error) { logger.log(Level.SEVERE, "Terugdraaien van Auto Sell Chest-uitbetaling mislukte", root(error)); return false; }
+        try {
+            return Boolean.TRUE.equals(call(field(type(RELEASE), "economy"), "withdraw", player, amount));
+        } catch (Throwable error) {
+            logger.log(Level.SEVERE, "Terugdraaien van Auto Sell Chest-uitbetaling mislukte", root(error));
+            return false;
+        }
     }
 
     private Object autoChestLocation(String chestKey) {
         try {
             String encoded = chestKey.substring(AUTO_CHEST_PREFIX.length());
-            String[] parts = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8).split("\\|", -1);
+            String[] parts =
+                    new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8).split("\\|", -1);
             if (parts.length != 4) return null;
             Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
             if (world == null) return null;
-            return construct(type("org.bukkit.Location"), world, (double) Integer.parseInt(parts[1]),
-                    (double) Integer.parseInt(parts[2]), (double) Integer.parseInt(parts[3]));
-        } catch (Throwable error) { return null; }
+            return construct(
+                    type("org.bukkit.Location"),
+                    world,
+                    (double) Integer.parseInt(parts[1]),
+                    (double) Integer.parseInt(parts[2]),
+                    (double) Integer.parseInt(parts[3]));
+        } catch (Throwable error) {
+            return null;
+        }
     }
 
     private Object sellHopperLocation(String hopperKey) {
         try {
             String encoded = hopperKey.substring(SELL_HOPPER_PREFIX.length());
-            String[] parts = new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8).split("\\|", -1);
+            String[] parts =
+                    new String(Base64.getUrlDecoder().decode(encoded), StandardCharsets.UTF_8).split("\\|", -1);
             if (parts.length != 4) return null;
             Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
             if (world == null) return null;
-            return construct(type("org.bukkit.Location"), world, (double) Integer.parseInt(parts[1]),
-                    (double) Integer.parseInt(parts[2]), (double) Integer.parseInt(parts[3]));
-        } catch (Throwable error) { return null; }
+            return construct(
+                    type("org.bukkit.Location"),
+                    world,
+                    (double) Integer.parseInt(parts[1]),
+                    (double) Integer.parseInt(parts[2]),
+                    (double) Integer.parseInt(parts[3]));
+        } catch (Throwable error) {
+            return null;
+        }
     }
 
     private String chunkKey(Object world, int chunkX, int chunkZ) {
@@ -3465,7 +4059,8 @@ public final class PlaceableGemSpawnerSystem {
                 int otherZ = ((Number) call(otherLoc, "getBlockZ")).intValue() >> 4;
                 if (ticketKey.equals(chunkKey(otherWorld, otherX, otherZ))) return;
             }
-            if (spawnerChunkTickets.remove(ticketKey) && !redstoneChunkTickets.contains(ticketKey)
+            if (spawnerChunkTickets.remove(ticketKey)
+                    && !redstoneChunkTickets.contains(ticketKey)
                     && !autoChestTicketChunks.contains(ticketKey))
                 call(world, "removePluginChunkTicket", chunkX, chunkZ, plugin);
         } catch (Throwable error) {
@@ -3483,25 +4078,40 @@ public final class PlaceableGemSpawnerSystem {
             String ticketKey = chunkKey(world, chunkX, chunkZ);
             for (String otherKey : autoChestLocations) {
                 Object otherLoc = autoChestLocation(otherKey);
-                if (otherLoc == null || !String.valueOf(call(call(otherLoc, "getWorld"), "getName")).equals(String.valueOf(call(world, "getName")))) continue;
+                if (otherLoc == null
+                        || !String.valueOf(call(call(otherLoc, "getWorld"), "getName"))
+                                .equals(String.valueOf(call(world, "getName")))) continue;
                 int otherX = ((Number) call(otherLoc, "getBlockX")).intValue() >> 4;
                 int otherZ = ((Number) call(otherLoc, "getBlockZ")).intValue() >> 4;
                 if (otherX == chunkX && otherZ == chunkZ) return;
             }
-            if (autoChestTicketChunks.remove(ticketKey) && !redstoneChunkTickets.contains(ticketKey)
+            if (autoChestTicketChunks.remove(ticketKey)
+                    && !redstoneChunkTickets.contains(ticketKey)
                     && !spawnerChunkTickets.contains(ticketKey))
                 call(world, "removePluginChunkTicket", chunkX, chunkZ, plugin);
-        } catch (Throwable error) { logger.log(Level.FINE, "Auto Sell Chest chunk ticket vrijgeven", root(error)); }
+        } catch (Throwable error) {
+            logger.log(Level.FINE, "Auto Sell Chest chunk ticket vrijgeven", root(error));
+        }
     }
 
     private void releaseAllAutoChestChunks() {
-        for (String ticketKey : new ArrayList<>(autoChestTicketChunks)) try {
-            String[] parts = ticketKey.split("\\|", -1);
-            if (parts.length != 3) continue;
-            Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
-            if (world != null && !redstoneChunkTickets.contains(ticketKey) && !spawnerChunkTickets.contains(ticketKey))
-                call(world, "removePluginChunkTicket", Integer.parseInt(parts[1]), Integer.parseInt(parts[2]), plugin);
-        } catch (Throwable error) { logger.log(Level.FINE, "Auto Sell Chest chunk ticket opruimen", root(error)); }
+        for (String ticketKey : new ArrayList<>(autoChestTicketChunks))
+            try {
+                String[] parts = ticketKey.split("\\|", -1);
+                if (parts.length != 3) continue;
+                Object world = call(type("org.bukkit.Bukkit"), "getWorld", parts[0]);
+                if (world != null
+                        && !redstoneChunkTickets.contains(ticketKey)
+                        && !spawnerChunkTickets.contains(ticketKey))
+                    call(
+                            world,
+                            "removePluginChunkTicket",
+                            Integer.parseInt(parts[1]),
+                            Integer.parseInt(parts[2]),
+                            plugin);
+            } catch (Throwable error) {
+                logger.log(Level.FINE, "Auto Sell Chest chunk ticket opruimen", root(error));
+            }
         autoChestTicketChunks.clear();
     }
 
@@ -3519,7 +4129,9 @@ public final class PlaceableGemSpawnerSystem {
             Method method = type(RELEASE).getDeclaredMethod("sellPrice", String.class);
             method.setAccessible(true);
             return Math.max(0, ((Number) method.invoke(null, material)).doubleValue());
-        } catch (Throwable ignored) { return 0; }
+        } catch (Throwable ignored) {
+            return 0;
+        }
     }
 
     private Object spawnerDef(String mob) {
@@ -3527,7 +4139,9 @@ public final class PlaceableGemSpawnerSystem {
             Method method = type(RELEASE).getDeclaredMethod("def", String.class);
             method.setAccessible(true);
             return method.invoke(null, norm(mob));
-        } catch (Throwable error) { throw new IllegalStateException("Spawnerconfig ontbreekt voor " + mob, root(error)); }
+        } catch (Throwable error) {
+            throw new IllegalStateException("Spawnerconfig ontbreekt voor " + mob, root(error));
+        }
     }
 
     private long gemPurchasePrice(Object def) {
@@ -3535,31 +4149,51 @@ public final class PlaceableGemSpawnerSystem {
         return Math.max(1, configured / 2 + configured % 2);
     }
 
-    private long gems(Object player) { return ((Number) staticHelper("getGems", player)).longValue(); }
-    private boolean takeGems(Object player, long amount) { return Boolean.TRUE.equals(staticHelper("takeGems", player, amount)); }
-    private boolean deposit(Object player, double amount) { return Boolean.TRUE.equals(staticHelper("deposit", player, amount)); }
+    private long gems(Object player) {
+        return ((Number) staticHelper("getGems", player)).longValue();
+    }
+
+    private boolean takeGems(Object player, long amount) {
+        return Boolean.TRUE.equals(staticHelper("takeGems", player, amount));
+    }
+
+    private boolean deposit(Object player, double amount) {
+        return Boolean.TRUE.equals(staticHelper("deposit", player, amount));
+    }
 
     private Object staticHelper(String methodName, Object... args) {
         try {
             Class<?> owner = type(RELEASE);
-            for (Method method : owner.getDeclaredMethods()) if (method.getName().equals(methodName) && compatible(method.getParameterTypes(), args)) {
-                method.setAccessible(true);
-                return method.invoke(null, args);
-            }
+            for (Method method : owner.getDeclaredMethods())
+                if (method.getName().equals(methodName) && compatible(method.getParameterTypes(), args)) {
+                    method.setAccessible(true);
+                    return method.invoke(null, args);
+                }
             throw new NoSuchMethodException(methodName);
-        } catch (Throwable error) { throw new IllegalStateException(methodName, root(error)); }
+        } catch (Throwable error) {
+            throw new IllegalStateException(methodName, root(error));
+        }
     }
 
     private void flushIfDue() {
         long now = System.currentTimeMillis();
         if (dirty && now - lastSave >= 5000 && now - lastSaveAttempt >= 5000) saveNow();
-        if (sellChestDirty && now - lastSellChestSave >= 5000 && now - lastSellChestSaveAttempt >= 5000) saveSellChestData();
+        if (sellChestDirty && now - lastSellChestSave >= 5000 && now - lastSellChestSaveAttempt >= 5000)
+            saveSellChestData();
     }
 
-    private void saveSoon() { dirty = true; flushIfDue(); }
-    private void saveSellChestSoon() { sellChestDirty = true; flushIfDue(); }
+    private void saveSoon() {
+        dirty = true;
+        flushIfDue();
+    }
 
-    private void loadPropertiesWithBackup(Properties target, Path primary, Path backup, String label) throws IOException {
+    private void saveSellChestSoon() {
+        sellChestDirty = true;
+        flushIfDue();
+    }
+
+    private void loadPropertiesWithBackup(Properties target, Path primary, Path backup, String label)
+            throws IOException {
         target.clear();
         boolean exists = Files.exists(primary);
         boolean empty = exists && Files.size(primary) == 0L;
@@ -3570,15 +4204,20 @@ public final class PlaceableGemSpawnerSystem {
             } catch (IOException | IllegalArgumentException primaryError) {
                 target.clear();
                 if (!Files.exists(backup)) {
-                    throw new IOException(label + " is ongeldig; er is geen back-up om gegevensverlies te voorkomen.", primaryError);
+                    throw new IOException(
+                            label + " is ongeldig; er is geen back-up om gegevensverlies te voorkomen.", primaryError);
                 }
                 try (InputStream input = Files.newInputStream(backup)) {
                     target.load(input);
                 } catch (IOException | IllegalArgumentException backupError) {
                     primaryError.addSuppressed(backupError);
-                    throw new IOException(label + " en de back-up zijn ongeldig; gegevens zijn niet overschreven.", primaryError);
+                    throw new IOException(
+                            label + " en de back-up zijn ongeldig; gegevens zijn niet overschreven.", primaryError);
                 }
-                logger.log(Level.WARNING, label + " kon niet worden gelezen; de laatste geldige back-up wordt gebruikt.", primaryError);
+                logger.log(
+                        Level.WARNING,
+                        label + " kon niet worden gelezen; de laatste geldige back-up wordt gebruikt.",
+                        primaryError);
                 dirty = true;
                 restorePropertiesBackup(backup, primary, label);
                 return;
@@ -3601,12 +4240,16 @@ public final class PlaceableGemSpawnerSystem {
         try {
             copyFileAtomically(backup, primary);
         } catch (IOException error) {
-            logger.log(Level.WARNING, label + " is in geheugen hersteld, maar de back-up kon niet naar het bestand worden teruggezet.", error);
+            logger.log(
+                    Level.WARNING,
+                    label + " is in geheugen hersteld, maar de back-up kon niet naar het bestand worden teruggezet.",
+                    error);
         }
     }
 
     private static void copyFileAtomically(Path source, Path target) throws IOException {
-        Path temporary = Files.createTempFile(target.getParent(), target.getFileName().toString() + "-", ".tmp");
+        Path temporary =
+                Files.createTempFile(target.getParent(), target.getFileName().toString() + "-", ".tmp");
         try {
             Files.copy(source, temporary, StandardCopyOption.REPLACE_EXISTING);
             replaceFileAtomically(temporary, target);
@@ -3631,7 +4274,9 @@ public final class PlaceableGemSpawnerSystem {
                 lastSaveAttempt = System.currentTimeMillis();
                 Files.createDirectories(dataFile.getParent());
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                data.store(bytes, "OnzeSMP placeable GemShop spawners; prices use virtual-spawners-config and sell-prices.properties");
+                data.store(
+                        bytes,
+                        "OnzeSMP placeable GemShop spawners; prices use virtual-spawners-config and sell-prices.properties");
                 temp = Files.createTempFile(dataFile.getParent(), "gemshop-spawners-", ".tmp");
                 Files.write(temp, bytes.toByteArray());
                 replaceFileAtomically(temp, dataFile);
@@ -3639,7 +4284,10 @@ public final class PlaceableGemSpawnerSystem {
                 try {
                     copyFileAtomically(dataFile, dataBackupFile);
                 } catch (IOException backupError) {
-                    logger.log(Level.WARNING, "Spawnerdata is opgeslagen, maar de back-up kon niet worden bijgewerkt.", backupError);
+                    logger.log(
+                            Level.WARNING,
+                            "Spawnerdata is opgeslagen, maar de back-up kon niet worden bijgewerkt.",
+                            backupError);
                 }
                 dirty = false;
                 lastSave = System.currentTimeMillis();
@@ -3649,8 +4297,12 @@ public final class PlaceableGemSpawnerSystem {
                 logger.log(Level.SEVERE, "GemShop spawner data kon niet worden opgeslagen", error);
                 return false;
             } finally {
-                if (temp != null) try { Files.deleteIfExists(temp); }
-                catch (IOException error) { logger.log(Level.FINE, "Tijdelijk spawnerbestand opruimen", error); }
+                if (temp != null)
+                    try {
+                        Files.deleteIfExists(temp);
+                    } catch (IOException error) {
+                        logger.log(Level.FINE, "Tijdelijk spawnerbestand opruimen", error);
+                    }
             }
         }
     }
@@ -3665,9 +4317,18 @@ public final class PlaceableGemSpawnerSystem {
                 Path temp = Files.createTempFile(sellChestFolder, "sellchests-", ".tmp");
                 try {
                     Files.write(temp, bytes.toByteArray());
-                    try { Files.move(temp, sellChestFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-                    catch (AtomicMoveNotSupportedException error) { Files.move(temp, sellChestFile, StandardCopyOption.REPLACE_EXISTING); }
-                } finally { Files.deleteIfExists(temp); }
+                    try {
+                        Files.move(
+                                temp,
+                                sellChestFile,
+                                StandardCopyOption.ATOMIC_MOVE,
+                                StandardCopyOption.REPLACE_EXISTING);
+                    } catch (AtomicMoveNotSupportedException error) {
+                        Files.move(temp, sellChestFile, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(temp);
+                }
                 sellChestDirty = false;
                 lastSellChestSave = System.currentTimeMillis();
                 lastSellChestSaveAttempt = lastSellChestSave;
@@ -3684,13 +4345,23 @@ public final class PlaceableGemSpawnerSystem {
             try {
                 Files.createDirectories(redstoneChunkFolder);
                 ByteArrayOutputStream bytes = new ByteArrayOutputStream();
-                redstoneChunkData.store(bytes, "Chunks kept loaded for registered OnzeSMP redstone farms; maximum 50 chunks");
+                redstoneChunkData.store(
+                        bytes, "Chunks kept loaded for registered OnzeSMP redstone farms; maximum 50 chunks");
                 Path temp = Files.createTempFile(redstoneChunkFolder, "redstone-chunks-", ".tmp");
                 try {
                     Files.write(temp, bytes.toByteArray());
-                    try { Files.move(temp, redstoneChunkFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING); }
-                    catch (AtomicMoveNotSupportedException error) { Files.move(temp, redstoneChunkFile, StandardCopyOption.REPLACE_EXISTING); }
-                } finally { Files.deleteIfExists(temp); }
+                    try {
+                        Files.move(
+                                temp,
+                                redstoneChunkFile,
+                                StandardCopyOption.ATOMIC_MOVE,
+                                StandardCopyOption.REPLACE_EXISTING);
+                    } catch (AtomicMoveNotSupportedException error) {
+                        Files.move(temp, redstoneChunkFile, StandardCopyOption.REPLACE_EXISTING);
+                    }
+                } finally {
+                    Files.deleteIfExists(temp);
+                }
                 return true;
             } catch (IOException error) {
                 logger.log(Level.SEVERE, "Redstonefarm-chunks konden niet worden opgeslagen", error);
@@ -3699,7 +4370,9 @@ public final class PlaceableGemSpawnerSystem {
         }
     }
 
-    private Object inventory(int size, String title) { return call(type("org.bukkit.Bukkit"), "createInventory", null, size, title); }
+    private Object inventory(int size, String title) {
+        return call(type("org.bukkit.Bukkit"), "createInventory", null, size, title);
+    }
 
     private Object icon(String material, int amount, String title, List<String> lore) {
         Object item = itemStack(material, Math.max(1, amount));
@@ -3730,7 +4403,8 @@ public final class PlaceableGemSpawnerSystem {
                 setOwning.invoke(meta, player);
             } else call(meta, "setOwner", String.valueOf(call(player, "getName")));
             call(item, "setItemMeta", meta);
-        } catch (Throwable ignored) { }
+        } catch (Throwable ignored) {
+        }
         return item;
     }
 
@@ -3738,11 +4412,13 @@ public final class PlaceableGemSpawnerSystem {
         Object pane = icon(material, 1, title, List.of());
         int size = ((Number) call(inv, "getSize")).intValue();
         int rows = size / 9;
-        for (int s = 0; s < size; s++) if (s < 9 || s >= size - 9 || s % 9 == 0 || s % 9 == 8)
-            set(inv, s, call(pane, "clone"));
+        for (int s = 0; s < size; s++)
+            if (s < 9 || s >= size - 9 || s % 9 == 0 || s % 9 == 8) set(inv, s, call(pane, "clone"));
     }
 
-    private void set(Object inv, int slot, Object item) { call(inv, "setItem", slot, item); }
+    private void set(Object inv, int slot, Object item) {
+        call(inv, "setItem", slot, item);
+    }
 
     private Map<?, ?> addItem(Object inventory, Object item) {
         Object array = Array.newInstance(type("org.bukkit.inventory.ItemStack"), 1);
@@ -3760,8 +4436,11 @@ public final class PlaceableGemSpawnerSystem {
 
     private long leftoverAmount(Map<?, ?> leftover) {
         long amount = 0;
-        for (Object value : leftover.values()) try { amount += ((Number) call(value, "getAmount")).longValue(); }
-        catch (Throwable ignored) { }
+        for (Object value : leftover.values())
+            try {
+                amount += ((Number) call(value, "getAmount")).longValue();
+            } catch (Throwable ignored) {
+            }
         return amount;
     }
 
@@ -3776,14 +4455,25 @@ public final class PlaceableGemSpawnerSystem {
         listen(type(eventName), eventName, priority, handler);
     }
 
-    private void listen(Class<?> eventType, String eventName, String priority, Consumer<Object> handler) throws Exception {
-        Object listener = Proxy.newProxyInstance(type("org.bukkit.event.Listener").getClassLoader(),
-                new Class<?>[]{type("org.bukkit.event.Listener")}, (proxy, method, args) -> proxyObjectMethod(proxy, method, args));
-        Object executor = Proxy.newProxyInstance(type("org.bukkit.plugin.EventExecutor").getClassLoader(),
-                new Class<?>[]{type("org.bukkit.plugin.EventExecutor")}, (proxy, method, args) -> {
-                    if (method.getName().equals("execute") && args != null && args.length >= 2 && eventType.isInstance(args[1])) {
-                        try { handler.accept(args[1]); }
-                        catch (Throwable error) { logger.log(Level.WARNING, eventName, root(error)); }
+    private void listen(Class<?> eventType, String eventName, String priority, Consumer<Object> handler)
+            throws Exception {
+        Object listener = Proxy.newProxyInstance(
+                type("org.bukkit.event.Listener").getClassLoader(),
+                new Class<?>[] {type("org.bukkit.event.Listener")},
+                (proxy, method, args) -> proxyObjectMethod(proxy, method, args));
+        Object executor = Proxy.newProxyInstance(
+                type("org.bukkit.plugin.EventExecutor").getClassLoader(),
+                new Class<?>[] {type("org.bukkit.plugin.EventExecutor")},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("execute")
+                            && args != null
+                            && args.length >= 2
+                            && eventType.isInstance(args[1])) {
+                        try {
+                            handler.accept(args[1]);
+                        } catch (Throwable error) {
+                            logger.log(Level.WARNING, eventName, root(error));
+                        }
                         return null;
                     }
                     return proxyObjectMethod(proxy, method, args);
@@ -3796,50 +4486,72 @@ public final class PlaceableGemSpawnerSystem {
     private static Object call(Object target, String name, Object... args) {
         if (target == null) throw new IllegalStateException("null receiver for " + name);
         Class<?> owner = target instanceof Class<?> cls ? cls : target.getClass();
-        for (Class<?> cls = owner; cls != null; cls = cls.getSuperclass()) for (Method method : cls.getDeclaredMethods()) {
-            if (!method.getName().equals(name) || !compatible(method.getParameterTypes(), args)) continue;
-            try {
-                method.setAccessible(true);
-                return method.invoke(target instanceof Class<?> ? null : target, args);
-            } catch (ReflectiveOperationException error) { throw new IllegalStateException(name, root(error)); }
-        }
-        for (Method method : owner.getMethods()) if (method.getName().equals(name) && compatible(method.getParameterTypes(), args)) {
-            try { return method.invoke(target instanceof Class<?> ? null : target, args); }
-            catch (ReflectiveOperationException error) { throw new IllegalStateException(name, root(error)); }
-        }
+        for (Class<?> cls = owner; cls != null; cls = cls.getSuperclass())
+            for (Method method : cls.getDeclaredMethods()) {
+                if (!method.getName().equals(name) || !compatible(method.getParameterTypes(), args)) continue;
+                try {
+                    method.setAccessible(true);
+                    return method.invoke(target instanceof Class<?> ? null : target, args);
+                } catch (ReflectiveOperationException error) {
+                    throw new IllegalStateException(name, root(error));
+                }
+            }
+        for (Method method : owner.getMethods())
+            if (method.getName().equals(name) && compatible(method.getParameterTypes(), args)) {
+                try {
+                    return method.invoke(target instanceof Class<?> ? null : target, args);
+                } catch (ReflectiveOperationException error) {
+                    throw new IllegalStateException(name, root(error));
+                }
+            }
         throw new IllegalStateException("Missing method " + owner.getName() + "." + name + "/" + args.length);
     }
 
     private static Object construct(Class<?> type, Object... args) {
-        for (Constructor<?> constructor : type.getDeclaredConstructors()) if (compatible(constructor.getParameterTypes(), args)) try {
-            constructor.setAccessible(true);
-            return constructor.newInstance(args);
-        } catch (ReflectiveOperationException error) { throw new IllegalStateException(type.getName(), root(error)); }
+        for (Constructor<?> constructor : type.getDeclaredConstructors())
+            if (compatible(constructor.getParameterTypes(), args))
+                try {
+                    constructor.setAccessible(true);
+                    return constructor.newInstance(args);
+                } catch (ReflectiveOperationException error) {
+                    throw new IllegalStateException(type.getName(), root(error));
+                }
         throw new IllegalStateException("No compatible constructor " + type.getName());
     }
 
     private static Object field(Object target, String name) {
         Class<?> owner = target instanceof Class<?> cls ? cls : target.getClass();
-        for (Class<?> cls = owner; cls != null; cls = cls.getSuperclass()) try {
-            Field field = cls.getDeclaredField(name);
-            field.setAccessible(true);
-            return field.get(target instanceof Class<?> ? null : target);
-        } catch (NoSuchFieldException ignored) { }
-        catch (ReflectiveOperationException error) { throw new IllegalStateException(name, root(error)); }
+        for (Class<?> cls = owner; cls != null; cls = cls.getSuperclass())
+            try {
+                Field field = cls.getDeclaredField(name);
+                field.setAccessible(true);
+                return field.get(target instanceof Class<?> ? null : target);
+            } catch (NoSuchFieldException ignored) {
+            } catch (ReflectiveOperationException error) {
+                throw new IllegalStateException(name, root(error));
+            }
         throw new IllegalStateException("Missing field " + owner.getName() + "." + name);
     }
 
     private static Class<?> type(String name) {
-        try { return Class.forName(name); }
-        catch (ClassNotFoundException error) { throw new IllegalStateException(name, error); }
+        try {
+            return Class.forName(name);
+        } catch (ClassNotFoundException error) {
+            throw new IllegalStateException(name, error);
+        }
     }
 
-    private static Object enumValue(String className, String value) { return call(type(className), "valueOf", value); }
+    private static Object enumValue(String className, String value) {
+        return call(type(className), "valueOf", value);
+    }
 
     private static boolean compatible(Class<?>[] params, Object[] args) {
         if (params.length != args.length) return false;
         for (int i = 0; i < params.length; i++) {
-            if (args[i] == null) { if (params[i].isPrimitive()) return false; continue; }
+            if (args[i] == null) {
+                if (params[i].isPrimitive()) return false;
+                continue;
+            }
             Class<?> expected = wrap(params[i]);
             if (!expected.isAssignableFrom(args[i].getClass())) return false;
         }
@@ -3869,12 +4581,21 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private static boolean cancelled(Object event) {
-        try { return (Boolean) call(event, "isCancelled"); }
-        catch (Throwable ignored) { return false; }
+        try {
+            return (Boolean) call(event, "isCancelled");
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
-    private static void cancel(Object event) { call(event, "setCancelled", true); }
-    private static void send(Object player, String message) { call(player, "sendMessage", "§b§lOnzeSMP §8» " + message); }
+    private static void cancel(Object event) {
+        call(event, "setCancelled", true);
+    }
+
+    private static void send(Object player, String message) {
+        call(player, "sendMessage", "§b§lOnzeSMP §8» " + message);
+    }
+
     private static void actionBar(Object player, String message) {
         try {
             Object spigot = call(player, "spigot");
@@ -3882,21 +4603,68 @@ public final class PlaceableGemSpawnerSystem {
             Object components = call(type("net.md_5.bungee.api.chat.TextComponent"), "fromLegacyText", message);
             call(spigot, "sendMessage", actionBar, components);
         } catch (Throwable legacyError) {
-            try { call(player, "sendActionBar", message); }
-            catch (Throwable ignored) { }
+            try {
+                call(player, "sendActionBar", message);
+            } catch (Throwable ignored) {
+            }
         }
     }
 
-    private static String norm(String value) { return value == null ? "" : value.trim().toLowerCase(Locale.ROOT); }
-    private static boolean validMob(String value) { return Set.of("zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton").contains(norm(value)); }
-    private static String pretty(String value) { String[] parts = norm(value).split("_"); StringBuilder out = new StringBuilder(); for (String p : parts) { if (out.length() > 0) out.append(' '); if (!p.isEmpty()) out.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1)); } return out.toString(); }
-    private static Number numberField(Object target, String name) { return (Number) field(target, name); }
-    private static String stringField(Object target, String name) { return String.valueOf(field(target, name)); }
-    private int intValue(String key, int fallback) { return (int) longValue(key, fallback); }
-    private long longValue(String key, long fallback) { try { return Long.parseLong(data.getProperty(key, Long.toString(fallback))); } catch (RuntimeException ignored) { return fallback; } }
-    private static long parseLong(String value, long fallback) { try { return value == null ? fallback : Long.parseLong(value); } catch (RuntimeException ignored) { return fallback; } }
-    private boolean bool(String key, boolean fallback) { return Boolean.parseBoolean(data.getProperty(key, Boolean.toString(fallback))); }
-    private static Throwable root(Throwable error) { while (error.getCause() != null && error.getCause() != error) error = error.getCause(); return error; }
+    private static String norm(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private static boolean validMob(String value) {
+        return Set.of("zombie", "spider", "creeper", "iron_golem", "breeze", "skeleton")
+                .contains(norm(value));
+    }
+
+    private static String pretty(String value) {
+        String[] parts = norm(value).split("_");
+        StringBuilder out = new StringBuilder();
+        for (String p : parts) {
+            if (out.length() > 0) out.append(' ');
+            if (!p.isEmpty()) out.append(Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return out.toString();
+    }
+
+    private static Number numberField(Object target, String name) {
+        return (Number) field(target, name);
+    }
+
+    private static String stringField(Object target, String name) {
+        return String.valueOf(field(target, name));
+    }
+
+    private int intValue(String key, int fallback) {
+        return (int) longValue(key, fallback);
+    }
+
+    private long longValue(String key, long fallback) {
+        try {
+            return Long.parseLong(data.getProperty(key, Long.toString(fallback)));
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    private static long parseLong(String value, long fallback) {
+        try {
+            return value == null ? fallback : Long.parseLong(value);
+        } catch (RuntimeException ignored) {
+            return fallback;
+        }
+    }
+
+    private boolean bool(String key, boolean fallback) {
+        return Boolean.parseBoolean(data.getProperty(key, Boolean.toString(fallback)));
+    }
+
+    private static Throwable root(Throwable error) {
+        while (error.getCause() != null && error.getCause() != error) error = error.getCause();
+        return error;
+    }
 
     private static final class PendingDispense {
         final String worldName;
@@ -3931,6 +4699,8 @@ public final class PlaceableGemSpawnerSystem {
     }
 
     private record MenuSession(String key, String mode, int page, List<Object> targets) {
-        MenuSession(String key, String mode) { this(key, mode, 0, List.of()); }
+        MenuSession(String key, String mode) {
+            this(key, mode, 0, List.of());
+        }
     }
 }

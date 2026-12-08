@@ -14,8 +14,7 @@ import java.lang.reflect.Proxy;
  */
 public final class Reflect {
 
-    private Reflect() {
-    }
+    private Reflect() {}
 
     /** Loads a class by name, wrapping {@link ClassNotFoundException} in an {@link IllegalStateException}. */
     public static Class<?> type(String name) {
@@ -60,7 +59,8 @@ public final class Reflect {
     /** Returns true when every argument is assignable to the corresponding parameter type. */
     private static boolean accepts(Class<?>[] parameterTypes, Object[] args) {
         for (int i = 0; i < args.length; i++) {
-            if (args[i] == null ? parameterTypes[i].isPrimitive()
+            if (args[i] == null
+                    ? parameterTypes[i].isPrimitive()
                     : !boxed(parameterTypes[i]).isInstance(args[i])) {
                 return false;
             }
@@ -110,8 +110,8 @@ public final class Reflect {
      * given handler.
      */
     public static Object proxy(String interfaceName, InvocationHandler handler) {
-        return Proxy.newProxyInstance(Reflect.class.getClassLoader(), new Class<?>[]{type(interfaceName)},
-                (proxy, method, args) -> {
+        return Proxy.newProxyInstance(
+                Reflect.class.getClassLoader(), new Class<?>[] {type(interfaceName)}, (proxy, method, args) -> {
                     if (method.getDeclaringClass() == Object.class) {
                         return switch (method.getName()) {
                             case "hashCode" -> System.identityHashCode(proxy);

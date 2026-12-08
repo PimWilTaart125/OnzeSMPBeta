@@ -17,8 +17,7 @@ public final class SellGuard230 {
     private static final Map<String, Long> PENDING = new ConcurrentHashMap<String, Long>();
     private static volatile Object plugin;
 
-    private SellGuard230() {
-    }
+    private SellGuard230() {}
 
     public static synchronized void install(Object object) throws Exception {
         if (plugin != null) {
@@ -41,14 +40,14 @@ public final class SellGuard230 {
                 return;
             }
             SellGuard230.callRelease("confirmSellOriginal230", object);
-        }
-        catch (Throwable throwable) {
+        } catch (Throwable throwable) {
             SellGuard230.log("Verkoop kon niet worden bevestigd", throwable);
         }
     }
 
     public static void onClose(Object object) {
-        block7: {
+        block7:
+        {
             Object object2 = null;
             try {
                 object2 = SellGuard230.call(object, "getPlayer", new Object[0]);
@@ -65,14 +64,12 @@ public final class SellGuard230 {
                     SellGuard230.callRelease("returnSell", object2);
                     SellGuard230.closeInventory(object2);
                 }
-            }
-            catch (Throwable throwable) {
+            } catch (Throwable throwable) {
                 SellGuard230.log("Items uit de sell-GUI konden niet veilig worden verwerkt", throwable);
                 if (object2 == null) break block7;
                 try {
                     SellGuard230.callRelease("returnSell", object2);
-                }
-                catch (Throwable throwable2) {
+                } catch (Throwable throwable2) {
                     SellGuard230.log("Terugzetten van sell-items is mislukt", throwable2);
                 }
             }
@@ -81,14 +78,20 @@ public final class SellGuard230 {
 
     public static boolean closeButton(Object object) {
         try {
-            int n = ((Number)SellGuard230.call(object, "getRawSlot", new Object[0])).intValue();
+            int n = ((Number) SellGuard230.call(object, "getRawSlot", new Object[0])).intValue();
             String string = String.valueOf(SellGuard230.call(object, "getClick", new Object[0]));
             if (n != 45 || !string.equals("LEFT") && !string.equals("RIGHT")) {
                 return false;
             }
             Object object2 = SellGuard230.call(object, "getWhoClicked", new Object[0]);
             Object object3 = SellGuard230.session(object2);
-            if (object3 == null || !SellGuard230.sameInventory(object3, SellGuard230.call(SellGuard230.call(object, "getView", new Object[0]), "getTopInventory", new Object[0]))) {
+            if (object3 == null
+                    || !SellGuard230.sameInventory(
+                            object3,
+                            SellGuard230.call(
+                                    SellGuard230.call(object, "getView", new Object[0]),
+                                    "getTopInventory",
+                                    new Object[0]))) {
                 return false;
             }
             SellGuard230.call(object, "setCancelled", true);
@@ -99,8 +102,7 @@ public final class SellGuard230 {
                 SellGuard230.closeInventory(object2);
             }
             return true;
-        }
-        catch (Throwable throwable) {
+        } catch (Throwable throwable) {
             SellGuard230.log("Sell-GUI sluitknop kon niet worden verwerkt", throwable);
             return false;
         }
@@ -109,8 +111,7 @@ public final class SellGuard230 {
     private static void onQuit(Object object) {
         try {
             PENDING.remove(SellGuard230.uuid(SellGuard230.call(object, "getPlayer", new Object[0])));
-        }
-        catch (Throwable throwable) {
+        } catch (Throwable throwable) {
             // empty catch block
         }
     }
@@ -118,7 +119,8 @@ public final class SellGuard230 {
     private static void onCommand(Object object) {
         try {
             Object object2 = SellGuard230.call(object, "getPlayer", new Object[0]);
-            String string = String.valueOf(SellGuard230.call(object, "getMessage", new Object[0])).trim();
+            String string = String.valueOf(SellGuard230.call(object, "getMessage", new Object[0]))
+                    .trim();
             if (!string.startsWith("/")) {
                 return;
             }
@@ -137,7 +139,8 @@ public final class SellGuard230 {
                 PENDING.remove(SellGuard230.uuid(object2));
                 return;
             }
-            if (stringArray.length != 2 || !stringArray[1].equalsIgnoreCase("confirm") && !stringArray[1].equalsIgnoreCase("cancel")) {
+            if (stringArray.length != 2
+                    || !stringArray[1].equalsIgnoreCase("confirm") && !stringArray[1].equalsIgnoreCase("cancel")) {
                 return;
             }
             SellGuard230.call(object, "setCancelled", true);
@@ -146,8 +149,7 @@ public final class SellGuard230 {
             } else {
                 SellGuard230.cancel(object2);
             }
-        }
-        catch (Throwable throwable) {
+        } catch (Throwable throwable) {
             SellGuard230.log("/sell confirm/cancel kon niet worden verwerkt", throwable);
         }
     }
@@ -192,16 +194,22 @@ public final class SellGuard230 {
     private static void warn(Object object) throws Exception {
         String string = SellGuard230.uuid(object);
         PENDING.put(string, System.currentTimeMillis() + 90000L);
-        SellGuard230.send(object, "\u00a7eWeet je zeker dat je deze items wilt verkopen? Typ \u00a7a/sell confirm\u00a7e om te bevestigen of \u00a7c/sell cancel\u00a7e om ze terug te krijgen.");
+        SellGuard230.send(
+                object,
+                "\u00a7eWeet je zeker dat je deze items wilt verkopen? Typ \u00a7a/sell confirm\u00a7e om te bevestigen of \u00a7c/sell cancel\u00a7e om ze terug te krijgen.");
     }
 
     private static boolean containsRisky(Object object) throws Exception {
         Object object2 = SellGuard230.field(object, "inv");
-        int n = Math.min(45, ((Number)SellGuard230.call(object2, "getSize", new Object[0])).intValue());
+        int n = Math.min(45, ((Number) SellGuard230.call(object2, "getSize", new Object[0])).intValue());
         for (int i = 0; i < n; ++i) {
             String string;
             Object object3 = SellGuard230.call(object2, "getItem", i);
-            if (object3 == null || ((Number)SellGuard230.call(object3, "getAmount", new Object[0])).intValue() <= 0 || !SellGuard230.isRiskyMaterial(string = String.valueOf(SellGuard230.call(object3, "getType", new Object[0])).toUpperCase(Locale.ROOT))) continue;
+            if (object3 == null
+                    || ((Number) SellGuard230.call(object3, "getAmount", new Object[0])).intValue() <= 0
+                    || !SellGuard230.isRiskyMaterial(
+                            string = String.valueOf(SellGuard230.call(object3, "getType", new Object[0]))
+                                    .toUpperCase(Locale.ROOT))) continue;
             return true;
         }
         return false;
@@ -211,13 +219,24 @@ public final class SellGuard230 {
         if (string.contains("NETHERITE") || string.equals("ANCIENT_DEBRIS")) {
             return true;
         }
-        return string.endsWith("_PICKAXE") || string.endsWith("_AXE") || string.endsWith("_SHOVEL") || string.endsWith("_HOE") || string.endsWith("_SWORD") || string.equals("BOW") || string.equals("CROSSBOW") || string.equals("TRIDENT") || string.equals("MACE") || string.equals("FISHING_ROD") || string.equals("SHEARS") || string.equals("FLINT_AND_STEEL");
+        return string.endsWith("_PICKAXE")
+                || string.endsWith("_AXE")
+                || string.endsWith("_SHOVEL")
+                || string.endsWith("_HOE")
+                || string.endsWith("_SWORD")
+                || string.equals("BOW")
+                || string.equals("CROSSBOW")
+                || string.equals("TRIDENT")
+                || string.equals("MACE")
+                || string.equals("FISHING_ROD")
+                || string.equals("SHEARS")
+                || string.equals("FLINT_AND_STEEL");
     }
 
     private static Object session(Object object) throws Exception {
         Field field = Class.forName(RELEASE).getDeclaredField("SELL_SESSIONS");
         field.setAccessible(true);
-        return ((Map)field.get(null)).get(SellGuard230.uuid(object));
+        return ((Map) field.get(null)).get(SellGuard230.uuid(object));
     }
 
     private static boolean sameInventory(Object object, Object object2) throws Exception {
@@ -225,18 +244,18 @@ public final class SellGuard230 {
     }
 
     private static boolean processing(Object object) throws Exception {
-        return (Boolean)SellGuard230.field(object, "processing");
+        return (Boolean) SellGuard230.field(object, "processing");
     }
 
     private static String uuid(Object object) throws Exception {
-        return String.valueOf(SellGuard230.call(SellGuard230.call(object, "getUniqueId", new Object[0]), "toString", new Object[0]));
+        return String.valueOf(
+                SellGuard230.call(SellGuard230.call(object, "getUniqueId", new Object[0]), "toString", new Object[0]));
     }
 
     private static void closeInventory(Object object) {
         try {
             SellGuard230.call(object, "closeInventory", new Object[0]);
-        }
-        catch (Throwable throwable) {
+        } catch (Throwable throwable) {
             // empty catch block
         }
     }
@@ -260,29 +279,34 @@ public final class SellGuard230 {
         Class<?> clazz = Class.forName(string);
         Class<?> clazz2 = Class.forName("org.bukkit.event.Listener");
         Class<?> clazz3 = Class.forName("org.bukkit.plugin.EventExecutor");
-        Object object2 = Proxy.newProxyInstance(clazz2.getClassLoader(), new Class[]{clazz2}, (object, method, objectArray) -> switch (method.getName()) {
-            case "equals" -> objectArray != null && objectArray.length > 0 && object == objectArray[0];
-            case "hashCode" -> System.identityHashCode(object);
-            case "toString" -> "OnzeSMPListener";
-            default -> null;
-        });
-        Object object3 = Proxy.newProxyInstance(clazz3.getClassLoader(), new Class[]{clazz3}, (object, method, objectArray) -> switch (method.getName()) {
-            case "execute" -> {
-                if (objectArray != null && objectArray.length == 2 && clazz.isInstance(objectArray[1])) {
-                    try {
-                        consumer.accept(objectArray[1]);
+        Object object2 = Proxy.newProxyInstance(
+                clazz2.getClassLoader(),
+                new Class[] {clazz2},
+                (object, method, objectArray) -> switch (method.getName()) {
+                    case "equals" -> objectArray != null && objectArray.length > 0 && object == objectArray[0];
+                    case "hashCode" -> System.identityHashCode(object);
+                    case "toString" -> "OnzeSMPListener";
+                    default -> null;
+                });
+        Object object3 = Proxy.newProxyInstance(
+                clazz3.getClassLoader(),
+                new Class[] {clazz3},
+                (object, method, objectArray) -> switch (method.getName()) {
+                    case "execute" -> {
+                        if (objectArray != null && objectArray.length == 2 && clazz.isInstance(objectArray[1])) {
+                            try {
+                                consumer.accept(objectArray[1]);
+                            } catch (Throwable throwable) {
+                                SellGuard230.log("Eventverwerking voor " + string + " is mislukt", throwable);
+                            }
+                        }
+                        yield null;
                     }
-                    catch (Throwable throwable) {
-                        SellGuard230.log("Eventverwerking voor " + string + " is mislukt", throwable);
-                    }
-                }
-                yield null;
-            }
-            case "equals" -> objectArray != null && objectArray.length > 0 && object == objectArray[0];
-            case "hashCode" -> System.identityHashCode(object);
-            case "toString" -> "OnzeSMPExecutor";
-            default -> null;
-        });
+                    case "equals" -> objectArray != null && objectArray.length > 0 && object == objectArray[0];
+                    case "hashCode" -> System.identityHashCode(object);
+                    case "toString" -> "OnzeSMPExecutor";
+                    default -> null;
+                });
         Class<?> clazz4 = Class.forName("org.bukkit.event.EventPriority");
         Object obj = Enum.valueOf((Class) clazz4, string2);
         Object object4 = SellGuard230.staticCall("org.bukkit.Bukkit", "getPluginManager", new Object[0]);
@@ -295,35 +319,39 @@ public final class SellGuard230 {
                 Field field = clazz.getDeclaredField(string);
                 field.setAccessible(true);
                 return field.get(object);
-            }
-            catch (NoSuchFieldException noSuchFieldException) {
+            } catch (NoSuchFieldException noSuchFieldException) {
                 continue;
             }
         }
         throw new NoSuchFieldException(string);
     }
 
-    private static Object staticCall(String string, String string2, Object ... objectArray) throws Exception {
+    private static Object staticCall(String string, String string2, Object... objectArray) throws Exception {
         return SellGuard230.invoke(Class.forName(string), null, string2, objectArray);
     }
 
-    private static Object call(Object object, String string, Object ... objectArray) throws Exception {
+    private static Object call(Object object, String string, Object... objectArray) throws Exception {
         if (object == null) {
             throw new NullPointerException("Target for " + string + " is null");
         }
         return SellGuard230.invoke(object.getClass(), object, string, objectArray);
     }
 
-    private static Object invoke(Class<?> methodArray, Object object, String string, Object[] objectArray) throws Exception {
+    private static Object invoke(Class<?> methodArray, Object object, String string, Object[] objectArray)
+            throws Exception {
         for (Class<?> clazz = methodArray; clazz != null; clazz = clazz.getSuperclass()) {
             for (Method method : clazz.getDeclaredMethods()) {
-                if (!method.getName().equals(string) || method.getParameterCount() != objectArray.length || !SellGuard230.compatible(method.getParameterTypes(), objectArray)) continue;
+                if (!method.getName().equals(string)
+                        || method.getParameterCount() != objectArray.length
+                        || !SellGuard230.compatible(method.getParameterTypes(), objectArray)) continue;
                 method.setAccessible(true);
                 return method.invoke(object, objectArray);
             }
         }
         for (Method method : methodArray.getMethods()) {
-            if (!method.getName().equals(string) || method.getParameterCount() != objectArray.length || !SellGuard230.compatible(method.getParameterTypes(), objectArray)) continue;
+            if (!method.getName().equals(string)
+                    || method.getParameterCount() != objectArray.length
+                    || !SellGuard230.compatible(method.getParameterTypes(), objectArray)) continue;
             return method.invoke(object, objectArray);
         }
         throw new NoSuchMethodException(methodArray.getName() + "." + string);
@@ -331,7 +359,9 @@ public final class SellGuard230 {
 
     private static boolean compatible(Class<?>[] classArray, Object[] objectArray) {
         for (int i = 0; i < classArray.length; ++i) {
-            if (!(objectArray[i] == null ? classArray[i].isPrimitive() : !SellGuard230.wrap(classArray[i]).isAssignableFrom(objectArray[i].getClass()))) continue;
+            if (!(objectArray[i] == null
+                    ? classArray[i].isPrimitive()
+                    : !SellGuard230.wrap(classArray[i]).isAssignableFrom(objectArray[i].getClass()))) continue;
             return false;
         }
         return true;
@@ -372,8 +402,7 @@ public final class SellGuard230 {
         try {
             Object object = SellGuard230.call(plugin, "getLogger", new Object[0]);
             SellGuard230.call(object, "log", Level.WARNING, string + ": " + SellGuard230.root(throwable));
-        }
-        catch (Throwable throwable2) {
+        } catch (Throwable throwable2) {
             // empty catch block
         }
     }
@@ -383,7 +412,7 @@ public final class SellGuard230 {
         while (throwable2.getCause() != null) {
             throwable2 = throwable2.getCause();
         }
-        return throwable2.getClass().getSimpleName() + (String)(throwable2.getMessage() == null ? "" : ": " + throwable2.getMessage());
+        return throwable2.getClass().getSimpleName()
+                + (String) (throwable2.getMessage() == null ? "" : ": " + throwable2.getMessage());
     }
 }
-
