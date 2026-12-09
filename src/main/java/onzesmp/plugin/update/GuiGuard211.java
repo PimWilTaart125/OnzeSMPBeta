@@ -69,10 +69,7 @@ public final class GuiGuard211 {
             return false;
         }
         if (n == 2) {
-            if (n2 >= 45 && n2 < n3) {
-                return true;
-            }
-            return string.equals("COLLECT_TO_CURSOR") || string.equals("MOVE_TO_OTHER_INVENTORY") || string2.equals("DOUBLE_CLICK") || string2.equals("NUMBER_KEY") || string2.equals("SWAP_OFFHAND") || string2.equals("SHIFT_LEFT") || string2.contains("DROP") || string2.equals("MIDDLE") || string2.equals("CREATIVE");
+            return n2 >= 45 && n2 < n3;
         }
         return n2 >= 0 && n2 < n3 || string.equals("MOVE_TO_OTHER_INVENTORY") || string.equals("COLLECT_TO_CURSOR") || string.equals("UNKNOWN");
     }

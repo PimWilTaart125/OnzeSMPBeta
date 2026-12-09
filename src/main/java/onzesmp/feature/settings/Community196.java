@@ -45,7 +45,6 @@ public final class Community196 {
         command("settings", p -> open(p));
         command("item", p -> share(p));
         listen("org.bukkit.event.inventory.InventoryClickEvent", "HIGHEST", this::click);
-        listen("org.bukkit.event.inventory.InventoryDragEvent", "HIGHEST", this::dragSell);
         listen(
                 "org.bukkit.event.inventory.InventoryCloseEvent",
                 "MONITOR",
@@ -385,92 +384,6 @@ public final class Community196 {
         if (Reflect.type("org.bukkit.inventory.meta.BundleMeta").isInstance(meta)
                 && (Boolean) Reflect.call(meta, "hasItems")) return false;
         return true;
-    }
-
-    public static void sellClick(Object e) {
-        Object p = Reflect.call(e, "getWhoClicked"),
-                view = Reflect.call(e, "getView"),
-                top = Reflect.call(view, "getTopInventory");
-        Map<?, ?> sessions = (Map<?, ?>) Reflect.field(Reflect.type(RELEASE), "SELL_SESSIONS");
-        Object session = sessions.get(id(p).toString());
-        if (session == null || Reflect.field(session, "inv") != top) {
-            SafeTools195.privateCall(RELEASE, "onClickOriginal196", e);
-            return;
-        }
-        String click = String.valueOf(Reflect.call(e, "getClick"));
-        int raw = ((Number) Reflect.call(e, "getRawSlot")).intValue();
-        int topSize = ((Number) Reflect.call(top, "getSize")).intValue();
-        if (!click.equals("SHIFT_RIGHT") && !click.equals("RIGHT")) {
-            SafeTools195.privateCall(RELEASE, "onClickOriginal196", e);
-            return;
-        }
-        if (raw < topSize) {
-            SafeTools195.privateCall(RELEASE, "onClickOriginal196", e);
-            return;
-        }
-        if (Boolean.TRUE.equals(Reflect.field(session, "processing"))) return;
-        Object bottom = Reflect.call(view, "getBottomInventory");
-        Object clicked = Reflect.call(e, "getClickedInventory");
-        if (clicked != bottom) return;
-        Object stack = Reflect.call(bottom, "getItem", raw - topSize);
-        if (SafeTools195.empty(stack) || !saleable(stack)) return;
-        int empty = -1;
-        for (int slot = 0; slot < Math.min(45, topSize); slot++)
-            if (SafeTools195.empty(Reflect.call(top, "getItem", slot))) {
-                empty = slot;
-                break;
-            }
-        if (empty < 0) {
-            say(p, "§cDe verkoopvakken zijn vol.");
-            return;
-        }
-        Reflect.call(e, "setCancelled", true);
-        Object copy = Reflect.call(stack, "clone");
-        Reflect.call(bottom, "setItem", raw - topSize, (Object) null);
-        Reflect.call(top, "setItem", empty, copy);
-        SafeTools195.privateCall(RELEASE, "refreshSell", p);
-    }
-
-    void dragSell(Object e) {
-        Object p = Reflect.call(e, "getWhoClicked");
-        if (!Reflect.type("org.bukkit.entity.Player").isInstance(p)) return;
-        Object view = Reflect.call(e, "getView"), top = Reflect.call(view, "getTopInventory");
-        Map<?, ?> sessions = (Map<?, ?>) Reflect.field(Reflect.type(RELEASE), "SELL_SESSIONS");
-        Object session = sessions.get(id(p).toString());
-        if (session == null || Reflect.field(session, "inv") != top) return;
-        String drag = String.valueOf(Reflect.call(e, "getType"));
-        if (!drag.equals("SINGLE")) return;
-        int topSize = ((Number) Reflect.call(top, "getSize")).intValue();
-        Object bottom = Reflect.call(view, "getBottomInventory");
-        Iterable<?> raws = (Iterable<?>) Reflect.call(e, "getRawSlots");
-        List<Integer> sourceSlots = new ArrayList<>();
-        for (Object rawObj : raws) {
-            int raw = ((Number) rawObj).intValue();
-            if (raw >= topSize && raw < topSize + 36) {
-                Object stack = Reflect.call(bottom, "getItem", raw - topSize);
-                if (!SafeTools195.empty(stack) && saleable(stack)) sourceSlots.add(raw - topSize);
-            }
-        }
-        if (sourceSlots.isEmpty()) return;
-        Reflect.call(e, "setCancelled", true);
-        for (int source : sourceSlots) {
-            Object stack = Reflect.call(bottom, "getItem", source);
-            if (SafeTools195.empty(stack) || !saleable(stack)) continue;
-            int empty = -1;
-            for (int slot = 0; slot < Math.min(45, topSize); slot++)
-                if (SafeTools195.empty(Reflect.call(top, "getItem", slot))) {
-                    empty = slot;
-                    break;
-                }
-            if (empty < 0) {
-                say(p, "§cDe verkoopvakken zijn vol.");
-                break;
-            }
-            Object copy = Reflect.call(stack, "clone");
-            Reflect.call(bottom, "setItem", source, (Object) null);
-            Reflect.call(top, "setItem", empty, copy);
-        }
-        SafeTools195.privateCall(RELEASE, "refreshSell", p);
     }
 
     public static void wStart(Object p, String a, String b) {

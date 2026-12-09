@@ -460,7 +460,6 @@ public final class ReleaseSystems160 {
                 return;
             }
             int n = ((Number)ReleaseSystems160.call0(object, "getRawSlot")).intValue();
-            String string2 = String.valueOf(ReleaseSystems160.call0(object, "getClick"));
             if (string.equals(ReleaseSystems160.strip(GEM_TITLE))) {
                 ReleaseSystems160.cancel(object);
                 if (n < 0) {
@@ -470,10 +469,6 @@ public final class ReleaseSystems160 {
                 return;
             }
             if (string.equals(ReleaseSystems160.strip(SELL_TITLE))) {
-                if (string2.contains("SHIFT") || string2.equals("NUMBER_KEY") || string2.equals("SWAP_OFFHAND") || string2.equals("DOUBLE_CLICK") || string2.contains("DROP")) {
-                    ReleaseSystems160.cancel(object);
-                    return;
-                }
                 if (n >= 45 && n < 54) {
                     ReleaseSystems160.cancel(object);
                     if (n == 49) {
@@ -504,7 +499,8 @@ public final class ReleaseSystems160 {
                     Iterator iterator = ((Iterable)object3).iterator();
                     while (iterator.hasNext()) {
                         Object t = iterator.next();
-                        if (((Number)t).intValue() < 45) continue;
+                        int raw = ((Number)t).intValue();
+                        if (raw < 45 || raw >= 54) continue;
                         bl = true;
                         break;
                     }
@@ -1310,7 +1306,7 @@ public final class ReleaseSystems160 {
     }
 
     private static void onClick(Object object) {
-        Community196.sellClick(object);
+        ReleaseSystems160.onClickOriginal196(object);
     }
 
     private static void startWEvent(Object object, String string, String string2) {
